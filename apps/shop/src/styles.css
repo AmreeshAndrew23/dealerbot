@@ -151,3 +151,17 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .line-name { display: grid; min-width: 0; }
 .line-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lines .total { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 700; }
+
+/* ---------- voice orders ---------- */
+.voice-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 14px; font-size: 13px; background: var(--accent-soft); color: var(--ink); border-top: 1px solid var(--line); }
+.voice-note.bad { background: var(--bad-soft); }
+.voice-note .retry { color: var(--ink); padding: 2px 0; }
+.composer.recording { align-items: center; min-height: 63px; }
+.rec-status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+.rec-status strong { font-variant-numeric: tabular-nums; }
+.rec-status .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.rec-dot { width: 11px; height: 11px; flex: none; border-radius: 50%; background: var(--bad); animation: rec-pulse 1.2s infinite ease-in-out; }
+@keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.btn.round { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 50%; }
+.typing.inline { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }

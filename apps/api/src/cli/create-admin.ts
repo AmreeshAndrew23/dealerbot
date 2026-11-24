@@ -3,14 +3,19 @@
 //   pnpm admin:create --email you@example.com --name "Your Name"
 // The password is read from the FMCG_NEW_PASSWORD environment variable or prompted for.
 // --disable turns an admin off (their sessions end).
+// --reset-2fa clears their authenticator (lost phone): they set it up again at the next sign-in.
 import { parseArgs } from "node:util";
 import { createInterface } from "node:readline/promises";
 import { closePool, withTx, writeAudit } from "@fmcg/db";
 import { hashPassword, passwordProblem } from "../auth/password";
 
-const { values } = parseArgs({ options: { email: { type: "string" }, name: { type: "string" }, disable: { type: "boolean", default: false } } });
-if (!values.email || (!values.disable && !values.name)) {
-  console.error('Usage: pnpm admin:create --email you@example.com --name "Your Name"\n       pnpm admin:create --email you@example.com --disable');
+const { values } = parseArgs({
+  options: { email: { type: "string" }, name: { type: "string" }, disable: { type: "boolean", default: false }, "reset-2fa": { type: "boolean", default: false } },
+});
+if (!values.email || (!values.disable && !values["reset-2fa"] && !values.name)) {
+  console.error(
+    'Usage: pnpm admin:create --email you@example.com --name "Your Name"\n       pnpm admin:create --email you@example.com --disable\n       pnpm admin:create --email you@example.com --reset-2fa',
+  );
   process.exit(1);
 }
 
@@ -23,7 +28,21 @@ async function readPassword(): Promise<string> {
 }
 
 try {
-  if (values.disable) {
+  if (values["reset-2fa"]) {
+    await withTx(async (tx) => {
+      const a = (
+        await tx.query<{ id: string }>(
+          `UPDATE platform_admins SET totp_secret = NULL, totp_pending_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
+            WHERE lower(email) = lower($1) RETURNING id`,
+          [values.email],
+        )
+      ).rows[0];
+      if (!a) throw new Error(`no admin ${values.email}`);
+      await tx.query(`DELETE FROM platform_admin_sessions WHERE admin_id = $1`, [a.id]);
+      await writeAudit(tx, { tenant_id: null, actor_type: "system", actor_id: "cli", action: "admin.2fa_reset", entity_type: "platform_admin", entity_id: a.id });
+    });
+    console.log(`admin ${values.email}: authenticator cleared; they set it up again at the next sign-in`);
+  } else if (values.disable) {
     await withTx(async (tx) => {
       const a = (await tx.query<{ id: string }>(`UPDATE platform_admins SET active = false, updated_at = now() WHERE lower(email) = lower($1) RETURNING id`, [values.email])).rows[0];
       if (!a) throw new Error(`no admin ${values.email}`);

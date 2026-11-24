@@ -1,6 +1,7 @@
 // One retailer turn, end to end: read the live Catalogue, run the draft rules, save the order on
 // confirmation, record what the matcher learned. Shared by `pnpm chat` (terminal) and the
 // testing-only WhatsApp Web bridge (apps/wa-test), so both behave exactly alike.
+import { cleanChatText } from "./sanitize";
 import { withTenantTx, withTx, type Tx } from "@fmcg/db";
 import { listProducts, recordLearning } from "@fmcg/catalogue";
 import { handleMessage, type DraftState, type OrderStatusInfo, type TurnResult } from "./draft";
@@ -28,7 +29,8 @@ export async function runRetailerTurn(i: RetailerTurnInput): Promise<TurnResult>
   // Re-read for every message, so dashboard edits (prices, stock, aliases) apply to the next reply.
   // withTenantTx: row-level security limits the Catalogue to this distributor only.
   const products = await withTenantTx(i.tenant.id, (tx) => listProducts(tx, { activeOnly: true }));
-  const turn = await handleMessage(i.state, i.text, {
+  // Every channel (app, WhatsApp, terminal) passes through here: hidden characters never reach matching or the model.
+  const turn = await handleMessage(i.state, cleanChatText(i.text), {
     products,
     extract: i.extract ?? openAiExtractor,
     retailerName: i.retailerName,

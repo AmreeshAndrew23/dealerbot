@@ -14,6 +14,7 @@ import { getPool, withTenantTx, withTx, writeAudit } from "@fmcg/db";
 import { listProducts } from "@fmcg/catalogue";
 import {
   cartMessage,
+  cleanChatText,
   ensureDirectChannel,
   getOrder,
   loadDraft,
@@ -42,6 +43,7 @@ import {
 } from "../auth/retailer-sessions";
 import { sha256 } from "../auth/sessions";
 import { ApiError, notFound } from "../lib/errors";
+import { AUDIO_EXT, openAiTranscriber, transcriptionHint, type Transcriber } from "../lib/transcribe";
 import { parse } from "../lib/validate";
 
 const MAX_FAILED = 5;
@@ -161,7 +163,37 @@ async function matchCode(phone: string, code: string, exceptTenants: string[] = 
 const Code = z.string().trim().min(1).max(20);
 const DealerParam = z.object({ dealer: z.string().uuid() });
 
-export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extract?: Extractor }> = async (app, { secureCookie, extract }) => {
+/** Voice orders: at most 2 minutes of audio (the shop app stops recording there); 5 MB covers it in any browser format. */
+export const VOICE_MAX_BYTES = 5 * 1024 * 1024;
+// 20 recordings per shop per dealer every 10 minutes: plenty for ordering, and caps the cost of a stuck client.
+const voiceUse = new Map<string, { n: number; until: number }>();
+function allowVoice(key: string): boolean {
+  const v = voiceUse.get(key);
+  if (!v || v.until < Date.now()) {
+    voiceUse.set(key, { n: 1, until: Date.now() + 10 * 60 * 1000 });
+    return true;
+  }
+  return ++v.n <= 20;
+}
+
+// Chat messages and carts: 60 per shop per dealer every 10 minutes. Ordering needs far fewer; this
+// stops a stuck or scripted client from flooding the assistant (each message is a model call).
+const chatUse = new Map<string, { n: number; until: number }>();
+function allowChat(key: string): boolean {
+  const v = chatUse.get(key);
+  if (!v || v.until < Date.now()) {
+    chatUse.set(key, { n: 1, until: Date.now() + 10 * 60 * 1000 });
+    return true;
+  }
+  return ++v.n <= 60;
+}
+
+export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extract?: Extractor; transcribe?: Transcriber }> = async (
+  app,
+  { secureCookie, extract, transcribe = openAiTranscriber },
+) => {
+  // Recorded audio arrives as the raw request body (audio/webm, audio/mp4, ...).
+  app.addContentTypeParser(/^audio\//, { parseAs: "buffer", bodyLimit: VOICE_MAX_BYTES }, (_req, body, done) => done(null, body));
   /** The signed-in phone and the dealer named in the URL (404 for any dealer it is not linked to). */
   const dealerFrom = async (req: FastifyRequest) => {
     const a = await requireAccount(req);
@@ -288,8 +320,47 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
 
   app.post("/v1/app/dealers/:dealer/messages", async (req) => {
     const { s } = await dealerFrom(req);
-    const body = parse(z.object({ text: z.string().trim().min(1).max(2000), client_id: z.string().uuid() }), req.body);
+    const body = parse(
+      z.object({ text: z.string().max(2000).transform(cleanChatText).pipe(z.string().min(1, "Type a message first.")), client_id: z.string().uuid() }),
+      req.body,
+    );
+    if (!allowChat(`${s.tenantId}|${s.retailerId}`)) throw new ApiError(429, "RATE_LIMITED", "You are sending messages very fast. Please wait a minute and try again.");
     return chatTurn(req, s, body.text, body.client_id);
+  });
+
+  /**
+   * A voice order: the recording becomes words, which come back to the shop to check and edit in
+   * the message box. Nothing is sent to the chat until the shop presses send, so a mishearing can
+   * never place an order. The audio itself is not kept.
+   */
+  app.post("/v1/app/dealers/:dealer/voice", { bodyLimit: VOICE_MAX_BYTES }, async (req) => {
+    const { s } = await dealerFrom(req);
+    const mime = String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+    if (!AUDIO_EXT[mime]) throw new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "This recording format is not supported. Please type your order.");
+    const audio = req.body as Buffer;
+    if (!Buffer.isBuffer(audio) || audio.length < 1000) throw new ApiError(422, "VOICE_EMPTY", "The recording was too short. Hold the mic and speak your order.");
+    if (!allowVoice(`${s.tenantId}|${s.retailerId}`)) throw new ApiError(429, "RATE_LIMITED", "Too many recordings. Please wait a few minutes or type your order.");
+    let text: string;
+    try {
+      text = (await transcribe(audio, mime, transcriptionHint(), AbortSignal.timeout(45_000))).trim();
+    } catch (err) {
+      req.log.error({ err }, "voice transcription failed");
+      throw new ApiError(503, "VOICE_UNAVAILABLE", "Could not understand the recording right now. Please try again or type your order.");
+    }
+    await withTx((tx) =>
+      writeAudit(tx, {
+        tenant_id: s.tenantId,
+        actor_type: "system",
+        actor_id: s.phone,
+        action: "retailer.voice_transcribed",
+        entity_type: "retailer",
+        entity_id: s.retailerId,
+        details: { bytes: audio.length, mime, chars: text.length },
+      }),
+    );
+    // Only symbols ("###", "...", music notes) is what the model returns for noise: same as nothing.
+    if (!/[\p{L}\p{N}]/u.test(text)) throw new ApiError(422, "VOICE_EMPTY", "We could not hear any words. Please try again closer to the phone, or type your order.");
+    return { text: text.slice(0, 2000) };
   });
 
   /**
@@ -305,6 +376,7 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
       }),
       req.body,
     );
+    if (!allowChat(`${s.tenantId}|${s.retailerId}`)) throw new ApiError(429, "RATE_LIMITED", "You are sending messages very fast. Please wait a minute and try again.");
     const products = await withTenantTx(s.tenantId, (tx) => listProducts(tx, { activeOnly: true }));
     const probe = cartMessage(body.items, products, null);
     if (!probe.text) throw new ApiError(422, "CART_EMPTY", "These items are no longer in the price list. Please pick them again.");

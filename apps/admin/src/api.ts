@@ -41,6 +41,12 @@ export interface Admin {
   display_name: string;
 }
 
+/** Two-step sign-in: after the password, "enrol" (set up the authenticator) or "code"; then "done". */
+export interface MeResp {
+  admin: Admin;
+  step: "enrol" | "code" | "done";
+}
+
 export interface DealerRow {
   id: string;
   name: string;

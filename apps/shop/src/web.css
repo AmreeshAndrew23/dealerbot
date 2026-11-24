@@ -72,6 +72,7 @@
 .dealer-body .messages { padding: 16px max(16px, calc((100% - 900px) / 2)); }
 .dealer-body .bubble { max-width: min(86%, 640px); }
 .dealer-body .quick,
+.dealer-body .voice-note,
 .dealer-body .composer { padding-left: max(10px, calc((100% - 900px) / 2)); padding-right: max(10px, calc((100% - 900px) / 2)); }
 .dealer-body .staff-note { text-align: center; }
 .cart-bar { bottom: calc(12px + env(safe-area-inset-bottom)); }

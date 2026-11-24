@@ -1,8 +1,11 @@
 // Chat with one dealer: the order assistant answers, or the dealer's staff when they take over.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Chat, type ChatMessage, type Dealer } from "../api";
+import { api, ApiError, type Chat, type ChatMessage, type Dealer } from "../api";
 import { Icon, dayHeading, dayKey, go, rich, timeFmt } from "../ui";
+import { MAX_SECONDS, canRecord, transcribe, useRecorder } from "../voice";
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 interface Pending {
   client_id: string;
@@ -24,6 +27,26 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
   const [pending, setPending] = useState<Pending[]>([]);
   const [waiting, setWaiting] = useState(0);
   const [text, setText] = useState(prefill);
+  // Words from a voice recording wait in the box with a reminder to check them: nothing is sent
+  // until the shop presses send, so a mishearing never becomes an order.
+  const [heard, setHeard] = useState(false);
+  const micOk = canRecord();
+  const voice = useRecorder(async (audio) => {
+    try {
+      const words = await transcribe(dealer.id, audio);
+      setText((t) => (t.trim() ? `${t.trim()} ${words}` : words));
+      setHeard(true);
+      voice.setState({ kind: "idle" });
+      requestAnimationFrame(() => {
+        if (box.current) {
+          box.current.focus();
+          grow(box.current);
+        }
+      });
+    } catch (e) {
+      voice.setState({ kind: "error", message: e instanceof ApiError ? e.message : "Could not send the recording. Check your internet and try again." });
+    }
+  });
 
   const deliver = async (p: Pending) => {
     setPending((list) => list.map((x) => (x.client_id === p.client_id ? { ...x, failed: false } : x)));
@@ -47,6 +70,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
     const p: Pending = { client_id: crypto.randomUUID(), text: t, at: new Date().toISOString(), failed: false };
     setPending((list) => [...list, p]);
     setText("");
+    setHeard(false);
     if (prefill) go(`/d/${dealer.id}/chat`, true);
     void deliver(p);
   };
@@ -91,7 +115,8 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
           <div className="welcome">
             <h2>Vanakkam{dealer.contact_name ? `, ${dealer.contact_name}` : ""} 🙏</h2>
             <p>
-              Type your order the way you would say it, in English, Tamil or Tanglish. For example: <em>2 box Good Day, 1 case Marie Gold</em>. Or pick items from the price list.
+              Type your order the way you would say it, in English, Tamil or Tanglish. For example: <em>2 box Good Day, 1 case Marie Gold</em>.
+              {micOk ? " Or tap the microphone and say it." : ""} Or pick items from the price list.
             </p>
             <div className="chips">
               <button className="chip" onClick={() => send("Hi")}>
@@ -148,28 +173,72 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
           </button>
         </div>
       )}
-      <div className="composer">
-        <label htmlFor="msg" className="sr-only">
-          Message
-        </label>
-        <textarea
-          id="msg"
-          ref={box}
-          className="input"
-          rows={1}
-          maxLength={2000}
-          placeholder="Type your order or a question"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            grow(e.currentTarget);
-          }}
-          onKeyDown={onKey}
-        />
-        <button className="btn primary send" aria-label="Send" disabled={!text.trim()} onClick={() => send(text)}>
-          <Icon name="send" />
-        </button>
-      </div>
+      {voice.state.kind === "error" && (
+        <div className="voice-note bad" role="alert">
+          {voice.state.message}
+          <button className="retry" onClick={() => voice.setState({ kind: "idle" })}>
+            OK
+          </button>
+        </div>
+      )}
+      {heard && text.trim() && voice.state.kind === "idle" && <div className="voice-note">Check the words we heard, fix any mistakes, then send.</div>}
+      {voice.state.kind === "recording" || voice.state.kind === "working" ? (
+        <div className="composer recording" aria-live="polite">
+          {voice.state.kind === "recording" ? (
+            <>
+              <button className="btn ghost round" aria-label="Cancel recording" onClick={voice.cancel}>
+                <Icon name="trash" />
+              </button>
+              <div className="rec-status">
+                <span className="rec-dot" aria-hidden="true" />
+                <strong>{clock(voice.state.seconds)}</strong>
+                <span className="muted">Speak your order · stops at {clock(MAX_SECONDS)}</span>
+              </div>
+              <button className="btn primary send" aria-label="Finish recording" onClick={voice.stop}>
+                <Icon name="check" />
+              </button>
+            </>
+          ) : (
+            <div className="rec-status">
+              <span className="typing inline" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="muted">Turning your voice into words…</span>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="composer">
+          <label htmlFor="msg" className="sr-only">
+            Message
+          </label>
+          <textarea
+            id="msg"
+            ref={box}
+            className="input"
+            rows={1}
+            maxLength={2000}
+            placeholder={micOk ? "Type or tap the mic to speak your order" : "Type your order or a question"}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              grow(e.currentTarget);
+            }}
+            onKeyDown={onKey}
+          />
+          {!text.trim() && micOk ? (
+            <button className="btn primary send" aria-label="Record a voice order" onClick={() => void voice.start()}>
+              <Icon name="mic" />
+            </button>
+          ) : (
+            <button className="btn primary send" aria-label="Send" disabled={!text.trim()} onClick={() => send(text)}>
+              <Icon name="send" />
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }

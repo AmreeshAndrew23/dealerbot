@@ -4,7 +4,8 @@
 // Screens by URL hash:  #/  dealers   #/new  add a dealer   #/d/:id  one dealer
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiError, dashboardOrigin, errorText, type Admin, type DealerDetail, type DealerRow, type Invite } from "./api";
+import QRCode from "qrcode";
+import { api, ApiError, dashboardOrigin, errorText, type Admin, type DealerDetail, type DealerRow, type Invite, type MeResp } from "./api";
 
 // ---------- small helpers ----------
 function useHash(): string[] {
@@ -31,7 +32,8 @@ function StatusBadge({ status }: { status: DealerRow["status"] }) {
 export function App() {
   const qc = useQueryClient();
   // Checked once on load (and after sign-in/out), never on a timer: a re-check must not wipe the sign-in form.
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ admin: Admin }>("/me"), retry: false, refetchOnWindowFocus: false, staleTime: Infinity });
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<MeResp>("/me"), retry: false, refetchOnWindowFocus: false, staleTime: Infinity });
+  const setMe = (d: MeResp) => qc.setQueryData<MeResp>(["me"], d);
   const signedOut = me.error instanceof ApiError && me.error.status === 401;
   if (me.isPending && me.errorUpdateCount === 0) return <div className="splash">Loading…</div>;
   if (!me.data || signedOut) {
@@ -45,15 +47,108 @@ export function App() {
         </div>
       );
     }
-    return <Login onDone={(d) => qc.setQueryData<{ admin: Admin }>(["me"], d)} />;
+    return <Login onDone={setMe} />;
   }
+  if (me.data.step !== "done") return <SecondStep me={me.data} onDone={setMe} />;
   return <Shell admin={me.data.admin} />;
 }
 
-function Login({ onDone }: { onDone: (d: { admin: Admin }) => void }) {
+/** After the password: set up the authenticator app (first time), or enter its current code. */
+function SecondStep({ me, onDone }: { me: MeResp; onDone: (d: MeResp) => void }) {
+  const qc = useQueryClient();
+  const [code, setCode] = useState("");
+  const [qr, setQr] = useState("");
+  const enrol = me.step === "enrol";
+  const setup = useQuery({
+    queryKey: ["2fa-setup"],
+    queryFn: () => api<{ secret: string; otpauth_uri: string }>("/2fa/setup", { method: "POST" }),
+    enabled: enrol,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  useEffect(() => {
+    if (setup.data) void QRCode.toDataURL(setup.data.otpauth_uri, { margin: 1, width: 200 }).then(setQr);
+  }, [setup.data]);
+  const startAgain = () => {
+    void api("/logout", { method: "POST" }).finally(() => void qc.resetQueries({ queryKey: ["me"] }));
+  };
+  const verify = useMutation({
+    mutationFn: () => api<MeResp>("/2fa/verify", { method: "POST", body: { code } }),
+    onSuccess: (d) => {
+      qc.removeQueries({ queryKey: ["2fa-setup"] });
+      onDone(d);
+    },
+    onError: (e) => {
+      setCode("");
+      if (e instanceof ApiError && e.status === 401) void qc.resetQueries({ queryKey: ["me"] });
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    verify.mutate();
+  };
+  return (
+    <div className="login">
+      <form className="card" onSubmit={submit}>
+        <h1>{enrol ? "Set up two-step sign-in" : "Enter your code"}</h1>
+        {enrol ? (
+          <>
+            <p className="muted">
+              App admin needs a code from an authenticator app as well as your password. Install <strong>Google Authenticator</strong> or{" "}
+              <strong>Microsoft Authenticator</strong> on your phone, tap <strong>+</strong>, and scan this code.
+            </p>
+            {setup.error && <p className="error-text">{errorText(setup.error)}</p>}
+            <div className="qr">{qr ? <img src={qr} width={200} height={200} alt="QR code for your authenticator app" /> : <span className="muted">Loading…</span>}</div>
+            {setup.data && (
+              <details className="manual">
+                <summary>Can't scan? Type this key instead</summary>
+                <code className="mono">{setup.data.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
+              </details>
+            )}
+            <p className="muted">Then type the 6-digit code it shows to finish.</p>
+          </>
+        ) : (
+          <p className="muted">Open your authenticator app and type the 6-digit code for Order Assistant admin ({me.admin.email}).</p>
+        )}
+        <div className="field">
+          <label htmlFor="code">6-digit code</label>
+          <input
+            id="code"
+            className="input code-input"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            maxLength={6}
+            pattern="[0-9]{6}"
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          />
+        </div>
+        {verify.error && (
+          <p className="error-text" role="alert">
+            {errorText(verify.error)}
+          </p>
+        )}
+        <button className="btn primary wide" disabled={verify.isPending || code.length !== 6}>
+          {verify.isPending ? "Checking…" : enrol ? "Turn on and sign in" : "Sign in"}
+        </button>
+        <p className="muted small" style={{ marginTop: 14 }}>
+          Lost your phone? Another admin can reset it from the terminal: <code>pnpm admin:create --email … --reset-2fa</code>.{" "}
+          <button type="button" className="linkish" onClick={startAgain}>
+            Start again
+          </button>
+        </p>
+      </form>
+    </div>
+  );
+}
+
+function Login({ onDone }: { onDone: (d: MeResp) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const login = useMutation({ mutationFn: () => api<{ admin: Admin }>("/login", { method: "POST", body: { email, password } }), onSuccess: onDone });
+  const login = useMutation({ mutationFn: () => api<MeResp>("/login", { method: "POST", body: { email, password } }), onSuccess: onDone });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     login.mutate();
@@ -61,8 +156,8 @@ function Login({ onDone }: { onDone: (d: { admin: Admin }) => void }) {
   return (
     <div className="login">
       <form className="card" onSubmit={submit}>
-        <h1>Dealer admin</h1>
-        <p className="muted">For the people who run this service. Dealer staff sign in on the staff dashboard instead.</p>
+        <h1>App admin</h1>
+        <p className="muted">For the team that runs this app. Dealers and their staff sign in on the staff dashboard instead.</p>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -105,7 +200,7 @@ function Shell({ admin }: { admin: Admin }) {
     <div className="web">
       <header className="topbar">
         <button className="brand" onClick={() => go("/")}>
-          Dealer admin
+          App admin
         </button>
         <span className="grow" />
         <span className="who">{admin.display_name}</span>

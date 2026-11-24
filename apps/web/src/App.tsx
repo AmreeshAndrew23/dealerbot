@@ -4,6 +4,7 @@ import { api, type Me } from "./api";
 import { RequireAuth, useMe } from "./auth";
 import { LoginPage } from "./pages/Login";
 import { AcceptInvitePage } from "./pages/AcceptInvite";
+import { ForgotPasswordPage, ResetPasswordPage } from "./pages/ResetPassword";
 import { ConversationsPage } from "./pages/Conversations";
 import { UsersPage } from "./pages/Users";
 import { ComingSoon } from "./pages/ComingSoon";
@@ -42,7 +43,7 @@ const NAV: NavItem[] = [
   { to: "/catalogue", label: "Catalogue", short: "Catalogue", icon: "box", perm: "catalogue.view" },
   { to: "/retailers", label: "Retailers", short: "Retailers", icon: "store", perm: "orders.view" },
   { to: "/integration", label: "Tally integration", short: "Tally", icon: "plug", soon: true },
-  { to: "/admin/users", label: "Users", short: "Users", icon: "users", perm: "users.manage" },
+  { to: "/staff", label: "Users", short: "Users", icon: "users", perm: "users.manage" },
 ];
 
 /** Desktop and tablet: left sidebar. */
@@ -135,7 +136,7 @@ function Shell() {
         <Routes>
           <Route path="/conversations" element={<ConversationsPage />} />
           <Route path="/conversations/:id" element={<ConversationsPage />} />
-          <Route path="/admin/users" element={<UsersPage />} />
+          <Route path="/staff" element={<UsersPage />} />
           <Route path="/more" element={<MorePage nav={NAV} />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrdersPage />} />
@@ -160,6 +161,8 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/accept-invite" element={<AcceptInvitePage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
         path="/*"
         element={

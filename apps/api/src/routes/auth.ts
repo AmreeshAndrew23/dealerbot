@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getPool, withTx, writeAudit } from "@fmcg/db";
 import { hashPassword, passwordProblem, verifyPassword } from "../auth/password";
 import { permissionsFor, type Role } from "../auth/permissions";
-import { createSession, destroySession, sha256, SESSION_COOKIE } from "../auth/sessions";
+import { createSession, destroySession, newToken, sha256, SESSION_COOKIE } from "../auth/sessions";
+import type { SendMail } from "../lib/mail";
 import { requireStaff } from "../auth/plugin";
 import { ApiError, badRequest, forbidden, notFound } from "../lib/errors";
 import { parse } from "../lib/validate";
@@ -39,7 +40,20 @@ export async function describeMe(userId: string, tenantId: string, role: Role) {
   };
 }
 
-export const authRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async (app, { secureCookie }) => {
+const RESET_TTL_MINUTES = 30;
+// Forgot-password requests: 3 per email+IP and 20 per IP per 15 minutes (stops mail-bombing).
+const resetRequests = new Map<string, { n: number; until: number }>();
+function allowResetRequest(key: string, max: number): boolean {
+  const r = resetRequests.get(key);
+  if (!r || r.until < Date.now()) {
+    resetRequests.set(key, { n: 1, until: Date.now() + WINDOW });
+    return true;
+  }
+  return ++r.n <= max;
+}
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export const authRoutes: FastifyPluginAsync<{ secureCookie: boolean; sendMail: SendMail; publicUrl: string }> = async (app, { secureCookie, sendMail, publicUrl }) => {
   const throttleKey = (req: FastifyRequest, email: string) => `${email.toLowerCase()}|${req.ip}`;
 
   app.post("/v1/auth/login", async (req, reply) => {
@@ -163,5 +177,87 @@ export const authRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async (
     });
     await createSession(result.userId, result.tenantId, req, reply, secureCookie);
     return describeMe(result.userId, result.tenantId, result.role);
+  });
+
+  // ---- Forgot password ------------------------------------------------------------------------
+  // The answer is the same whether or not the email has an account, so it cannot be used to find
+  // out who works where. The link is emailed (Brevo), works once, for 30 minutes.
+  app.post("/v1/auth/forgot-password", async (req) => {
+    const { email } = parse(z.object({ email: z.string().trim().email().max(200) }), req.body);
+    if (!allowResetRequest(`${email.toLowerCase()}|${req.ip}`, 3) || !allowResetRequest(`ip|${req.ip}`, 20)) {
+      throw new ApiError(429, "RATE_LIMITED", "Too many requests. Try again in 15 minutes.");
+    }
+    const u = (
+      await getPool().query<{ id: string; email: string; display_name: string }>(
+        `SELECT id, email, display_name FROM users WHERE lower(email) = lower($1) AND active AND password_hash IS NOT NULL`,
+        [email],
+      )
+    ).rows[0];
+    if (u) {
+      const token = newToken();
+      await withTx(async (tx) => {
+        await tx.query(`UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, [u.id]);
+        await tx.query(`INSERT INTO password_resets (user_id, token_hash, expires_at, ip) VALUES ($1,$2, now() + make_interval(mins => $3), $4)`, [
+          u.id,
+          sha256(token),
+          RESET_TTL_MINUTES,
+          req.ip,
+        ]);
+        await writeAudit(tx, { tenant_id: null, actor_type: "system", actor_id: req.ip, action: "auth.password_reset_requested", entity_type: "user", entity_id: u.id });
+      });
+      const link = `${publicUrl.replace(/\/$/, "")}/reset-password?token=${token}`;
+      // Sent after answering, so the response time does not reveal whether the account exists.
+      void sendMail({
+        to: u.email,
+        subject: "Reset your Order Assistant password",
+        text: `Hello ${u.display_name},
+
+Someone (hopefully you) asked to reset your Order Assistant password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:
+
+${link}
+
+If you did not ask for this, ignore this email: your password stays the same.`,
+        html: `<p>Hello ${esc(u.display_name)},</p><p>Someone (hopefully you) asked to reset your Order Assistant password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:</p><p><a href="${esc(link)}">Choose a new password</a></p><p>If you did not ask for this, ignore this email: your password stays the same.</p>`,
+      }).catch((err) => req.log.error({ err }, "password reset email failed"));
+    }
+    return { ok: true };
+  });
+
+  app.get("/v1/auth/reset-password/:token", async (req) => {
+    const { token } = parse(z.object({ token: z.string().min(10).max(200) }), req.params);
+    const r = (
+      await getPool().query<{ email: string }>(
+        `SELECT u.email FROM password_resets p JOIN users u ON u.id = p.user_id AND u.active
+          WHERE p.token_hash = $1 AND p.used_at IS NULL AND p.expires_at > now()`,
+        [sha256(token)],
+      )
+    ).rows[0];
+    if (!r) throw new ApiError(404, "RESET_LINK_INVALID", "This link has expired or was already used. Ask for a new one.");
+    return { email: r.email };
+  });
+
+  app.post("/v1/auth/reset-password", async (req) => {
+    const body = parse(z.object({ token: z.string().min(10).max(200), password: z.string() }), req.body);
+    const problem = passwordProblem(body.password);
+    if (problem) throw badRequest(problem);
+    const hash = await hashPassword(body.password);
+    const email = await withTx(async (tx) => {
+      const r = (
+        await tx.query<{ id: string; user_id: string; email: string }>(
+          `SELECT p.id, p.user_id, u.email FROM password_resets p JOIN users u ON u.id = p.user_id AND u.active
+            WHERE p.token_hash = $1 AND p.used_at IS NULL AND p.expires_at > now() FOR UPDATE OF p`,
+          [sha256(body.token)],
+        )
+      ).rows[0];
+      if (!r) throw new ApiError(404, "RESET_LINK_INVALID", "This link has expired or was already used. Ask for a new one.");
+      await tx.query(`UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, [r.user_id, hash]);
+      await tx.query(`UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, [r.user_id]);
+      // Signed out everywhere: whoever knew the old password loses access now.
+      await tx.query(`DELETE FROM sessions WHERE user_id = $1`, [r.user_id]);
+      await writeAudit(tx, { tenant_id: null, actor_type: "user", actor_id: r.user_id, action: "auth.password_reset", entity_type: "user", entity_id: r.user_id });
+      return r.email;
+    });
+    for (const k of failures.keys()) if (k.startsWith(email.toLowerCase() + "|")) failures.delete(k);
+    return { ok: true, email };
   });
 };

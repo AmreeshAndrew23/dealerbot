@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Me } from "../api";
 import { Icon } from "../icons";
 
@@ -47,6 +47,8 @@ export function LoginPage() {
           {login.isPending ? "Signing in…" : "Sign in"}
         </button>
         <p className="hint" style={{ marginTop: 14 }}>
+          <Link to="/forgot-password">Forgot password?</Link>
+          <br />
           New staff join through an invitation link from the owner.
         </p>
       </form>

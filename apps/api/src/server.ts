@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import cookie from "@fastify/cookie";
 import { randomUUID } from "node:crypto";
 import type { AppConfig } from "@fmcg/config";
@@ -17,6 +17,8 @@ import { adminRoutes } from "./routes/admin";
 import type { Extractor } from "@fmcg/orders";
 import { ApiError } from "./lib/errors";
 import { registerStaticSites } from "./static-sites";
+import { brevoMailer, type SendMail } from "./lib/mail";
+import type { Transcriber } from "./lib/transcribe";
 import { repoRoot } from "@fmcg/config";
 import path from "node:path";
 
@@ -34,6 +36,10 @@ export interface ServerDeps {
   secureCookie?: boolean;
   /** Order extraction for the customer app chat; tests pass a fake so nothing calls the network. */
   extract?: Extractor;
+  /** Outgoing email (password reset); tests pass a fake. Default: Brevo, or the log without a key. */
+  sendMail?: SendMail;
+  /** Speech to text for voice orders; tests pass a fake so nothing calls the network. */
+  transcribe?: Transcriber;
 }
 
 export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): FastifyInstance {
@@ -65,7 +71,8 @@ export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): 
   });
 
   // PRD error envelope for anything that escapes a route.
-  app.setErrorHandler((err, req, reply) => {
+  app.setErrorHandler((caught, req, reply) => {
+    const err = caught as Partial<FastifyError> & Error;
     if (err instanceof ApiError) {
       return reply.status(err.statusCode).send({ error: { code: err.code, message: err.message, details: err.details, request_id: req.id } });
     }
@@ -81,15 +88,35 @@ export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): 
     reply.status(404).send({ error: { code: "NOT_FOUND", message: "Route not found.", details: {}, request_id: req.id } });
   });
 
+  // Security headers on every response (API and the three web apps).
+  //  - CSP: only this site's own scripts; no plugins; no framing; forms and fetches stay on this site.
+  //    Inline styles are allowed (React style attributes); inline scripts are not.
+  //  - Permissions: only the microphone, and only for this site (voice orders in the shop app).
+  //  - HSTS: browsers use HTTPS only, for a year (hosted only; local development is plain http).
+  const hsts = deps.secureCookie ?? true;
+  app.addHook("onSend", async (_req, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("x-frame-options", "DENY");
+    reply.header("referrer-policy", "strict-origin-when-cross-origin");
+    reply.header("permissions-policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=()");
+    reply.header("cross-origin-opener-policy", "same-origin");
+    reply.header(
+      "content-security-policy",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; " +
+        "connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    );
+    if (hsts) reply.header("strict-transport-security", "max-age=31536000; includeSubDomains");
+  });
+
   app.register(cookie);
   app.register(authPlugin);
-  app.register(authRoutes, { secureCookie: deps.secureCookie ?? true });
+  app.register(authRoutes, { secureCookie: deps.secureCookie ?? true, sendMail: deps.sendMail ?? brevoMailer(deps.config, app.log), publicUrl: deps.config.PUBLIC_URL });
   app.register(userRoutes);
   app.register(conversationRoutes, { boss: deps.boss, storage: deps.storage });
   app.register(catalogueRoutes);
   app.register(orderRoutes);
   app.register(retailerRoutes, { appUrl: deps.config.RETAILER_APP_URL });
-  app.register(retailerAppRoutes, { secureCookie: deps.secureCookie ?? true, extract: deps.extract });
+  app.register(retailerAppRoutes, { secureCookie: deps.secureCookie ?? true, extract: deps.extract, transcribe: deps.transcribe });
   app.register(adminRoutes, { secureCookie: deps.secureCookie ?? true });
 
   app.get("/health", async (_req, reply) => {

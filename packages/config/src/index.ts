@@ -19,12 +19,20 @@ const schema = z.object({
   MEDIA_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
   OPENAI_API_KEY: z.string().default(""),
   OPENAI_MODEL: z.string().default("gpt-4.1"),
+  /** Speech to text for voice orders in the customer app. */
+  OPENAI_TRANSCRIBE_MODEL: z.string().default("gpt-4o-transcribe"),
   /** Where retailers open the customer app (apps/shop); staff share this link with the access code. */
   RETAILER_APP_URL: z.string().url().default("http://localhost:5181"),
   /** Hosting (Railway): serve the built dashboard at / and the customer app at /shop/ from the API. */
   SERVE_STATIC: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   /** Behind a hosting proxy (Railway): take the visitor's IP from X-Forwarded-For (login throttling). */
   TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  /** The dashboard's public address, used in emailed links (never taken from the request's Host header). */
+  PUBLIC_URL: z.string().url().default("http://localhost:5180"),
+  /** Email (Brevo, brevo.com): password-reset links. Without a key, links are only written to the log. */
+  BREVO_API_KEY: z.string().default(""),
+  MAIL_FROM_EMAIL: z.string().default(""),
+  MAIL_FROM_NAME: z.string().default("Order Assistant"),
 });
 
 export type AppConfig = z.infer<typeof schema>;

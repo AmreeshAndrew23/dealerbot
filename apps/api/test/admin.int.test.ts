@@ -3,6 +3,7 @@
 // Runs only when TEST_DATABASE_URL points at a database whose name ends in "_test" (it is wiped).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import { base32Decode, hotp, stepAt } from "../src/auth/totp";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -26,6 +27,14 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
     app.inject({ method, url, headers: c ? { cookie: c } : {}, ...(payload !== undefined ? { payload: payload as object } : {}) });
   let admin = "";
   let staffOfOther = "";
+  let secret = "";
+  // Codes are worked out from the secret like an authenticator app does, from one fixed time step,
+  // so a test never depends on a 30-second boundary passing (offset 1 = the next step's code).
+  let base = 0;
+  const codeFor = (offset: number) => {
+    if (!base) base = stepAt(Date.now());
+    return hotp(base32Decode(secret), base + offset);
+  };
 
   beforeAll(async () => {
     db = await import("@fmcg/db");
@@ -63,11 +72,45 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
     expect(bad.statusCode).toBe(401);
     const res = await app.inject({ method: "POST", url: "/v1/admin/login", payload: { email: "ROOT@platform.test", password: PW } });
     expect(res.statusCode).toBe(200);
-    admin = cookie(res, "fmcg_admin");
-    expect(admin).not.toBe("");
-    expect((await req("GET", "/v1/admin/me", admin)).json()).toMatchObject({ admin: { email: "root@platform.test" } });
+    expect(res.json()).toMatchObject({ step: "enrol" });
+    const partial = cookie(res, "fmcg_admin");
+    // The password alone opens nothing: only the authenticator steps.
+    expect((await req("GET", "/v1/admin/dealers", partial)).json().error.code).toBe("SECOND_STEP_REQUIRED");
+    expect((await req("GET", "/v1/admin/me", partial)).json()).toMatchObject({ admin: { email: "root@platform.test" }, step: "enrol" });
+
+    // First sign-in: set up the authenticator, then a correct code finishes sign-in with a NEW cookie.
+    const setup = (await req("POST", "/v1/admin/2fa/setup", partial)).json();
+    expect(setup.otpauth_uri).toContain(`secret=${setup.secret}`);
+    secret = setup.secret;
+    expect((await req("POST", "/v1/admin/2fa/verify", partial, { code: "000000" === codeFor(0) ? "111111" : "000000" })).json().error.code).toBe("WRONG_CODE");
+    const ok = await req("POST", "/v1/admin/2fa/verify", partial, { code: codeFor(0) });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ step: "done" });
+    admin = cookie(ok, "fmcg_admin");
+    expect(admin).not.toBe(partial);
+    expect((await req("GET", "/v1/admin/me", partial)).statusCode).toBe(401); // the password-stage cookie is gone
+    expect((await req("GET", "/v1/admin/me", admin)).json()).toMatchObject({ step: "done" });
+    expect((await req("GET", "/v1/admin/dealers", admin)).statusCode).toBe(200);
     // The admin cookie does not open staff routes.
     expect((await req("GET", "/v1/auth/me", admin)).statusCode).toBe(401);
+  });
+
+  it("later sign-ins ask for the code; a used code is refused; 5 wrong codes end the attempt", async () => {
+    const login = async () => cookie(await app.inject({ method: "POST", url: "/v1/admin/login", payload: { email: "root@platform.test", password: PW } }), "fmcg_admin");
+    let c = await login();
+    expect((await req("GET", "/v1/admin/me", c)).json().step).toBe("code");
+    expect((await req("POST", "/v1/admin/2fa/setup", c)).statusCode).toBe(409); // cannot replace a set-up authenticator
+    // The code already used to enrol is not accepted again (replay).
+    expect((await req("POST", "/v1/admin/2fa/verify", c, { code: codeFor(0) })).json().error.code).toBe("WRONG_CODE");
+    for (let i = 0; i < 3; i++) await req("POST", "/v1/admin/2fa/verify", c, { code: "000000" === codeFor(1) ? "111111" : "000000" });
+    const fifth = await req("POST", "/v1/admin/2fa/verify", c, { code: "000000" === codeFor(1) ? "111111" : "000000" });
+    expect(fifth.json().error.code).toBe("TOO_MANY_CODES");
+    expect((await req("POST", "/v1/admin/2fa/verify", c, { code: codeFor(1) })).statusCode).toBe(401);
+    // Starting again with the password works, with the next code.
+    c = await login();
+    const ok = await req("POST", "/v1/admin/2fa/verify", c, { code: codeFor(1) });
+    expect(ok.json().step).toBe("done");
+    admin = cookie(ok, "fmcg_admin");
   });
 
   it("adds a dealer; the owner accepts the invite link and runs it; a staff user cannot see it", async () => {

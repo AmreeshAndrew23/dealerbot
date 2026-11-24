@@ -39,6 +39,8 @@ const ICONS = {
   close: "M6 6l12 12M18 6L6 18",
   trash: "M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   home: "M4 11l8-7 8 7v9h-5v-6h-6v6H4v-9z",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7",
+  check: "M5 12.5l4.5 4.5L19 7",
 };
 export type IconName = keyof typeof ICONS;
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

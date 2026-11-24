@@ -7,13 +7,21 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { getPool, withTx, writeAudit, type Tx } from "@fmcg/db";
 import { verifyPassword } from "../auth/password";
-import { ADMIN_COOKIE, createAdminSession, destroyAdminSession, requireAdmin } from "../auth/admin-sessions";
+import { ADMIN_COOKIE, createAdminSession, destroyAdminSession, loadAdmin, requireAdmin, type AdminSession } from "../auth/admin-sessions";
+import { newTotpSecret, otpauthUri, verifyTotp } from "../auth/totp";
 import { newToken, sha256 } from "../auth/sessions";
 import { ApiError, notFound } from "../lib/errors";
 import { parse } from "../lib/validate";
 
 const INVITE_TTL_DAYS = 7;
 const DUMMY_HASH = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAA";
+/** Wrong authenticator codes allowed per sign-in before the password must be entered again. */
+const MAX_CODE_ATTEMPTS = 5;
+const TOTP_ISSUER = "Order Assistant admin";
+
+/** What the admin app shows next: the authenticator code, setting up the authenticator, or the app. */
+const nextStep = (s: Pick<AdminSession, "stage" | "totpEnabled">) => (s.stage === "full" ? "done" : s.totpEnabled ? "code" : "enrol");
+const adminOut = (s: AdminSession) => ({ admin: { id: s.adminId, email: s.email, display_name: s.displayName }, step: nextStep(s) });
 
 // 8 failures per email+IP per 15 minutes, as for staff sign-in.
 const failures = new Map<string, { n: number; until: number }>();
@@ -97,9 +105,70 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
       throw new ApiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
     }
     failures.delete(key);
-    await createAdminSession(a.id, req, reply, secureCookie);
-    await withTx((tx) => writeAudit(tx, { tenant_id: null, actor_type: "platform_admin", actor_id: a.id, action: "admin.login", entity_type: "platform_admin", entity_id: a.id }));
-    return { admin: { id: a.id, email: a.email, display_name: a.display_name } };
+    // Password only: the session is limited to the authenticator step until a correct code.
+    await createAdminSession(a.id, "password", req, reply, secureCookie);
+    const totp = (await getPool().query<{ on: boolean }>(`SELECT totp_secret IS NOT NULL AS on FROM platform_admins WHERE id = $1`, [a.id])).rows[0]!.on;
+    return { admin: { id: a.id, email: a.email, display_name: a.display_name }, step: totp ? "code" : "enrol" };
+  });
+
+  /** First sign-in: a new authenticator secret to scan (shown until the first correct code). */
+  app.post("/v1/admin/2fa/setup", async (req) => {
+    const s = await loadAdmin(req);
+    if (s.stage !== "password" || s.totpEnabled) throw new ApiError(409, "ALREADY_SET_UP", "Two-step sign-in is already set up.");
+    const secret = newTotpSecret();
+    await getPool().query(`UPDATE platform_admins SET totp_pending_secret = $2, updated_at = now() WHERE id = $1`, [s.adminId, secret]);
+    return { secret, otpauth_uri: otpauthUri(secret, s.email, TOTP_ISSUER) };
+  });
+
+  /** The authenticator code: completes sign-in (and, the first time, confirms the set-up). */
+  app.post("/v1/admin/2fa/verify", async (req, reply) => {
+    const s = await loadAdmin(req);
+    if (s.stage !== "password") return adminOut(s);
+    const { code } = parse(z.object({ code: z.string().trim().min(6).max(10) }), req.body);
+    const ok = await withTx(async (tx) => {
+      const a = (
+        await tx.query<{ totp_secret: string | null; totp_pending_secret: string | null; totp_last_step: string | null }>(
+          `SELECT totp_secret, totp_pending_secret, totp_last_step FROM platform_admins WHERE id = $1 FOR UPDATE`,
+          [s.adminId],
+        )
+      ).rows[0]!;
+      const secret = a.totp_secret ?? a.totp_pending_secret;
+      if (!secret) throw new ApiError(409, "SETUP_REQUIRED", "Set up your authenticator app first.");
+      // Across sign-ins too: 10 wrong codes in 15 minutes stops code checks for this admin for a while.
+      const recent = (
+        await tx.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM audit_events WHERE action = 'admin.2fa_failed' AND actor_id = $1 AND created_at > now() - interval '15 minutes'`,
+          [s.adminId],
+        )
+      ).rows[0]!.n;
+      if (recent >= 10) throw new ApiError(429, "RATE_LIMITED", "Too many wrong codes. Try again in 15 minutes.");
+      const step = verifyTotp(secret, code, a.totp_last_step === null ? null : Number(a.totp_last_step));
+      if (step === null) {
+        const n = (
+          await tx.query<{ code_attempts: number }>(`UPDATE platform_admin_sessions SET code_attempts = code_attempts + 1 WHERE token_hash = $1 RETURNING code_attempts`, [s.tokenHash])
+        ).rows[0]!.code_attempts;
+        if (n >= MAX_CODE_ATTEMPTS) await tx.query(`DELETE FROM platform_admin_sessions WHERE token_hash = $1`, [s.tokenHash]);
+        await writeAudit(tx, { tenant_id: null, actor_type: "platform_admin", actor_id: s.adminId, action: "admin.2fa_failed", entity_type: "platform_admin", entity_id: s.adminId, details: { attempt: n } });
+        return n >= MAX_CODE_ATTEMPTS ? "locked" : "wrong";
+      }
+      const enrolling = !a.totp_secret;
+      await tx.query(
+        `UPDATE platform_admins SET totp_secret = $2, totp_pending_secret = NULL, totp_last_step = $3,
+                totp_enabled_at = COALESCE(totp_enabled_at, now()), updated_at = now() WHERE id = $1`,
+        [s.adminId, secret, step],
+      );
+      await tx.query(`DELETE FROM platform_admin_sessions WHERE token_hash = $1`, [s.tokenHash]);
+      await writeAudit(tx, { tenant_id: null, actor_type: "platform_admin", actor_id: s.adminId, action: enrolling ? "admin.2fa_enabled" : "admin.login", entity_type: "platform_admin", entity_id: s.adminId });
+      return "ok";
+    });
+    if (ok === "locked") {
+      reply.clearCookie(ADMIN_COOKIE, { path: "/" });
+      throw new ApiError(401, "TOO_MANY_CODES", "Too many wrong codes. Sign in again with your password.");
+    }
+    if (ok === "wrong") throw new ApiError(400, "WRONG_CODE", "That code is not right. Check the time on your phone and use the newest code.");
+    // A fresh token for the full session: the password-stage token is never upgraded in place.
+    await createAdminSession(s.adminId, "full", req, reply, secureCookie);
+    return { ...adminOut({ ...s, stage: "full" }) };
   });
 
   app.post("/v1/admin/logout", async (req, reply) => {
@@ -109,10 +178,7 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
     return { ok: true };
   });
 
-  app.get("/v1/admin/me", async (req) => {
-    const s = await requireAdmin(req);
-    return { admin: { id: s.adminId, email: s.email, display_name: s.displayName } };
-  });
+  app.get("/v1/admin/me", async (req) => adminOut(await loadAdmin(req)));
 
   app.get("/v1/admin/dealers", async (req) => {
     await requireAdmin(req);
