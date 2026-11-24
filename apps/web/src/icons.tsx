@@ -1,4 +1,5 @@
 const PATHS: Record<string, string> = {
+  home: "M4 11l8-7 8 7v9h-5v-6h-6v6H4v-9z",
   orders: "M7 3h10a2 2 0 0 1 2 2v15l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2zm2 5h6M9 12h6",
   chat: "M4 5h16v10H9l-5 4V5z",
   box: "M3 7l9-4 9 4-9 4-9-4zm0 0v10l9 4 9-4V7M12 11v10",

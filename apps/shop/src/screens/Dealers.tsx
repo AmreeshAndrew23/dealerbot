@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, ApiError, type Dealer, type Me } from "../api";
-import { Icon, go, initials, plain, shortWhen } from "../ui";
+import { Icon, go, initials, plain, shortWhen, useInstall } from "../ui";
 import { RecentOrders } from "./Orders";
 
 const preview = (d: Dealer) => {
@@ -68,6 +68,7 @@ export function DealerSidebar({ me, current }: { me: Me; current?: string }) {
 }
 
 export function Overview({ me }: { me: Me }) {
+  const install = useInstall();
   const unread = me.dealers.reduce((n, d) => n + d.unread, 0);
   const waiting = me.dealers.reduce((n, d) => n + d.waiting_orders, 0);
   return (
@@ -81,6 +82,22 @@ export function Overview({ me }: { me: Me }) {
           <Icon name="plus" size={18} /> Add a dealer
         </button>
       </div>
+
+      {install && (
+        <div className="panel install">
+          <span className="avatar" aria-hidden="true">
+            <Icon name="store" />
+          </span>
+          <p>
+            <strong>Add Order to your home screen</strong>
+            <br />
+            <span className="muted">Opens like an app, full screen, in one tap.</span>
+          </p>
+          <button className="btn primary" onClick={() => void install()}>
+            Install
+          </button>
+        </div>
+      )}
 
       <div className="stats">
         <div className="stat">

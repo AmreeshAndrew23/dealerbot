@@ -51,12 +51,16 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   );
 }
 
-/** The assistant writes WhatsApp-style *bold*; show it as bold. */
+/** The assistant writes WhatsApp-style *bold* and _italic_; show them as such, not as stars and underscores. */
 export function rich(text: string): ReactNode {
-  return text.split(/(\*[^*\n]+\*)/g).map((part, i) => (part.length > 2 && part.startsWith("*") && part.endsWith("*") ? <strong key={i}>{part.slice(1, -1)}</strong> : <Fragment key={i}>{part}</Fragment>));
+  return text.split(/(\*[^*\n]+\*|(?<![\p{L}\p{N}])_[^_\n]+_(?![\p{L}\p{N}]))/gu).map((part, i) => {
+    if (part.length > 2 && part.startsWith("*") && part.endsWith("*")) return <strong key={i}>{part.slice(1, -1)}</strong>;
+    if (part.length > 2 && part.startsWith("_") && part.endsWith("_")) return <em key={i}>{part.slice(1, -1)}</em>;
+    return <Fragment key={i}>{part}</Fragment>;
+  });
 }
 /** Chat preview: no stars, one line. */
-export const plain = (text: string) => text.replace(/\*/g, "").replace(/\s+/g, " ").trim();
+export const plain = (text: string) => text.replace(/\*/g, "").replace(/(^|\s)_|_(\s|$)/g, "$1$2").replace(/\s+/g, " ").trim();
 
 // ---- routing ---------------------------------------------------------------------------------
 
@@ -120,4 +124,37 @@ export function useWide(): boolean {
     return () => mq.removeEventListener("change", on);
   }, []);
   return wide;
+}
+
+// ---- install as an app (Android Chrome) --------------------------------------------------------
+
+type InstallEvent = Event & { prompt: () => Promise<void> };
+let installEvent: InstallEvent | null = null;
+const installListeners = new Set<() => void>();
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault(); // shown as our own button on the home screen instead of the browser's banner
+    installEvent = e as InstallEvent;
+    installListeners.forEach((f) => f());
+  });
+  window.addEventListener("appinstalled", () => {
+    installEvent = null;
+    installListeners.forEach((f) => f());
+  });
+}
+/** A function that opens the browser's "Install app" dialog, or null when the browser does not offer it. */
+export function useInstall(): (() => Promise<void>) | null {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const f = () => bump((n) => n + 1);
+    installListeners.add(f);
+    return () => void installListeners.delete(f);
+  }, []);
+  if (!installEvent) return null;
+  return async () => {
+    const e = installEvent;
+    installEvent = null;
+    installListeners.forEach((f) => f());
+    await e?.prompt();
+  };
 }

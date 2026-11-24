@@ -213,31 +213,93 @@ function Shell({ admin }: { admin: Admin }) {
           <DealerList rows={list.data?.dealers} loading={list.isPending} error={list.error} current={section === "d" ? id : undefined} />
         </section>
         <section className={`detail-pane ${section === "new" || section === "d" ? "open" : ""}`}>
-          {section === "new" ? <AddDealer /> : section === "d" && id ? <DealerPanel key={id} id={id} /> : <Empty />}
+          {section === "new" ? <AddDealer /> : section === "d" && id ? <DealerPanel key={id} id={id} /> : <Overview rows={list.data?.dealers} />}
         </section>
       </div>
     </div>
   );
 }
 
-function Empty() {
+/** Days since an order, or null when there was none. */
+const daysSince = (iso: string | null) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86_400_000) : null);
+const ago = (iso: string | null) => {
+  const d = daysSince(iso);
+  return d === null ? "never" : d === 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+};
+/** A dealer with no order for this many days needs a look. */
+const QUIET = 7;
+
+/** The right pane when no dealer is open: totals across dealers and the ones that need a look. */
+function Overview({ rows }: { rows?: DealerRow[] }) {
+  if (!rows) return <p className="note">Loading…</p>;
+  const active = rows.filter((r) => r.status === "active");
+  const shops = active.reduce((n, r) => n + r.app_shops, 0);
+  const week = active.reduce((n, r) => n + r.orders_week, 0);
+  const invited = rows.filter((r) => !r.owners.length && r.pending_owner).length;
+  const needs = [
+    ...rows.filter((r) => !r.owners.length).map((r) => ({ r, why: r.pending_owner ? `Owner invited (${r.pending_owner}), not joined yet` : "No owner: send an invite" })),
+    ...active
+      .filter((r) => r.owners.length && (daysSince(r.last_order_at) ?? Infinity) >= QUIET)
+      .map((r) => ({ r, why: r.last_order_at ? `No order for ${daysSince(r.last_order_at)} days` : "No orders yet" })),
+  ];
   return (
-    <div className="empty">
-      <h2>Pick a dealer</h2>
-      <p className="muted">Choose a dealer on the left to rename, suspend or reactivate it, or to send its owner a new invite link.</p>
-      <button className="btn primary" onClick={() => go("/new")}>
-        Add a dealer
-      </button>
+    <div className="panel-body">
+      <PaneTitle title="All dealers">
+        <button className="btn primary" onClick={() => go("/new")}>
+          + Add dealer
+        </button>
+      </PaneTitle>
+      <div className="stats">
+        <div className="stat">
+          <span>Active dealers</span>
+          <strong>{active.length}</strong>
+        </div>
+        <div className="stat">
+          <span>Shops on the app</span>
+          <strong>{shops}</strong>
+        </div>
+        <div className="stat">
+          <span>Orders, last 7 days</span>
+          <strong>{week}</strong>
+        </div>
+        <div className={`stat${invited ? " warn" : ""}`}>
+          <span>Owner invites open</span>
+          <strong>{invited}</strong>
+        </div>
+      </div>
+      <h3 className="section-h">Needs a look</h3>
+      {needs.length === 0 ? (
+        <p className="muted">Every dealer has an owner and an order in the last {QUIET} days.</p>
+      ) : (
+        <ul className="needs">
+          {needs.map(({ r, why }) => (
+            <li key={r.id}>
+              <button onClick={() => go(`/d/${r.id}`)}>
+                <strong>{r.name}</strong>
+                <span className="muted">{why}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
 // ---------- dealer list ----------
+const SHOW = {
+  all: { label: "All", test: (_r: DealerRow) => true },
+  active: { label: "Active", test: (r: DealerRow) => r.status === "active" },
+  suspended: { label: "Suspended", test: (r: DealerRow) => r.status === "suspended" },
+  invite: { label: "Invite pending", test: (r: DealerRow) => !r.owners.length && !!r.pending_owner },
+};
+type Show = keyof typeof SHOW;
+
 function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loading: boolean; error: unknown; current?: string }) {
   const [q, setQ] = useState("");
-  const [show, setShow] = useState<"all" | "active" | "suspended">("all");
+  const [show, setShow] = useState<Show>("all");
   const shown = useMemo(
-    () => (rows ?? []).filter((r) => (show === "all" || r.status === show) && (r.name + " " + r.owners.join(" ")).toLowerCase().includes(q.trim().toLowerCase())),
+    () => (rows ?? []).filter((r) => SHOW[show].test(r) && (r.name + " " + r.owners.join(" ")).toLowerCase().includes(q.trim().toLowerCase())),
     [rows, q, show],
   );
   const suspended = (rows ?? []).filter((r) => r.status === "suspended").length;
@@ -256,11 +318,13 @@ function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loa
       </div>
       <div className="toolbar">
         <input className="input" type="search" placeholder="Search name or owner email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search dealers" />
-        <select className="input" value={show} onChange={(e) => setShow(e.target.value as typeof show)} aria-label="Show">
-          <option value="all">All</option>
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-        </select>
+      </div>
+      <div className="chips" role="group" aria-label="Show">
+        {(Object.keys(SHOW) as Show[]).map((k) => (
+          <button key={k} className="chip" aria-pressed={show === k} onClick={() => setShow(k)}>
+            {SHOW[k].label} <span className="chip-n">{(rows ?? []).filter(SHOW[k].test).length}</span>
+          </button>
+        ))}
       </div>
       {loading && <p className="note">Loading…</p>}
       {!!error && !(error instanceof ApiError && error.status === 401) && <p className="error-text">{errorText(error)}</p>}
@@ -271,8 +335,8 @@ function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loa
             <tr>
               <th>Dealer</th>
               <th>Owner</th>
-              <th className="num">Staff</th>
               <th className="num">Shops</th>
+              <th>Last order</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -287,13 +351,21 @@ function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loa
               >
                 <td>
                   <strong>{r.name}</strong>
-                  <div className="muted small">Added {date(r.created_at)}</div>
+                  <div className="muted small">
+                    Added {date(r.created_at)} · {r.staff} staff
+                  </div>
                 </td>
-                <td>
+                <td data-label="Owner">
                   {r.owners.length ? r.owners.join(", ") : r.pending_owner ? <span className="warn-text">Invited: {r.pending_owner}</span> : <span className="bad-text">No owner</span>}
                 </td>
-                <td className="num">{r.staff}</td>
-                <td className="num">{r.retailers}</td>
+                <td className="num" data-label="Shops">
+                  {r.retailers}
+                  <div className="muted small">{r.app_shops} on app</div>
+                </td>
+                <td data-label="Last order">
+                  <span className={r.status === "active" && (daysSince(r.last_order_at) ?? Infinity) >= QUIET ? "warn-text" : ""}>{ago(r.last_order_at)}</span>
+                  <div className="muted small">{r.orders_week} in 7 days</div>
+                </td>
                 <td>
                   <StatusBadge status={r.status} />
                 </td>
@@ -452,14 +524,43 @@ function DealerPanel({ id }: { id: string }) {
           <strong>{x.orders}</strong>
         </div>
         <div className="stat">
-          <span>Added</span>
-          <strong className="small-strong">{date(x.created_at)}</strong>
+          <span>Last order</span>
+          <strong className="small-strong">{ago(x.last_order_at)}</strong>
         </div>
       </div>
+      <WeeklyOrders weeks={x.weekly_orders} appShops={x.app_shops} added={x.created_at} />
       <Rename dealer={x} onDone={refresh} />
       <Suspend dealer={x} onDone={refresh} />
       <Staff dealer={x} onChange={() => refresh()} />
     </div>
+  );
+}
+
+/** Orders per week for the last 8 weeks as small bars, so a dealer who stopped using it shows. */
+function WeeklyOrders({ weeks, appShops, added }: { weeks: DealerDetail["weekly_orders"]; appShops: number; added: string }) {
+  const max = Math.max(1, ...weeks.map((w) => w.orders));
+  const total = weeks.reduce((n, w) => n + w.orders, 0);
+  const label = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return (
+    <section className="block">
+      <div className="block-head">
+        <h3>Orders per week</h3>
+        <span className="muted small">
+          {total} in 8 weeks · {appShops} shop{appShops === 1 ? "" : "s"} on the app · added {date(added)}
+        </span>
+      </div>
+      <div className="bars" role="img" aria-label={`Orders per week, last 8 weeks: ${weeks.map((w) => w.orders).join(", ")}`}>
+        {weeks.map((w, i) => (
+          <div key={w.week} className={`bar${i === weeks.length - 1 ? " now" : ""}`} title={`Week of ${label(w.week)}: ${w.orders} order${w.orders === 1 ? "" : "s"}`}>
+            <span className="bar-n">{w.orders || ""}</span>
+            <span className="bar-track">
+              <span className="bar-fill" style={{ height: `${(w.orders / max) * 100}%` }} />
+            </span>
+            <span className="bar-x">{i === weeks.length - 1 ? "This week" : label(w.week)}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

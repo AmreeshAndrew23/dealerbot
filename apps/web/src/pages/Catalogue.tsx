@@ -74,7 +74,7 @@ export function CataloguePage() {
       <div className="page-head">
         <div>
           <h1>Catalogue</h1>
-          <p className="sub">The WhatsApp assistant uses these product names, pack sizes and prices. Changes apply to the next message.</p>
+          <p className="sub">The assistant uses these product names, pack sizes and prices in the app and on WhatsApp. Changes apply to the next message.</p>
         </div>
         <div className="head-actions">
           {canEdit && (
@@ -748,9 +748,15 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
     void qc.invalidateQueries({ queryKey: ["catalogue-learning"] });
     onChanged();
   };
+  // One product's words at a time: "Approve 3" or "Not right" decides the whole group.
   const review = useMutation({
-    mutationFn: (v: { id: string; decision: "approve" | "reject"; alias: string; product: string }) => api(`/v1/catalogue/aliases/${v.id}/${v.decision}`, { method: "POST", body: {} }),
-    onSuccess: (_r, v) => done(v.decision === "approve" ? `"${v.alias}" now means ${v.product}.` : `"${v.alias}" will not be suggested for ${v.product} again.`),
+    mutationFn: async (v: { ids: string[]; decision: "approve" | "reject"; aliases: string[]; product: string }) => {
+      for (const id of v.ids) await api(`/v1/catalogue/aliases/${id}/${v.decision}`, { method: "POST", body: {} });
+    },
+    onSuccess: (_r, v) => {
+      const words = v.aliases.map((a) => `"${a}"`).join(", ");
+      done(v.decision === "approve" ? `${words} now mean${v.aliases.length === 1 ? "s" : ""} ${v.product}.` : `${words} will not be suggested for ${v.product} again.`);
+    },
   });
   const link = useMutation({
     mutationFn: (v: { id: string; sku_id: string; phrase: string; product: string }) => api(`/v1/catalogue/unmatched/${v.id}/link`, { method: "POST", body: { sku_id: v.sku_id } }),
@@ -760,6 +766,7 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
     mutationFn: (v: { id: string; phrase: string }) => api(`/v1/catalogue/unmatched/${v.id}/ignore`, { method: "POST", body: {} }),
     onSuccess: (_r, v) => done(`"${v.phrase}" ignored.`),
   });
+  const [open, setOpen] = useState(false);
 
   const s = data.data?.suggestions ?? [];
   const u = data.data?.unmatched ?? [];
@@ -767,36 +774,66 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
   const busy = review.isPending || link.isPending || ignore.isPending;
   const active = products.filter((p) => p.active);
   const err = review.error ?? link.error ?? ignore.error;
+  const groups = [...s.reduce((m, x) => m.set(x.sku_id, [...(m.get(x.sku_id) ?? []), x]), new Map<string, typeof s>()).values()];
+  const n = s.length + u.length;
 
   return (
     <div className="card card-pad panel review">
-      <div className="panel-head">
+      <div className="panel-head review-head-row">
         <h2>
-          Learned from chats <span className="badge human">{s.length + u.length} to review</span>
+          Words shops used <span className="badge human">{n} to check</span>
         </h2>
+        <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide" : "Review now"}
+        </button>
       </div>
-      <p className="hint" style={{ marginTop: 0 }}>
-        Words retailers used that the assistant was not sure about. Approve the ones that are right and the assistant will understand them next time without
-        asking.
-      </p>
-      {err && <p className="error-text">{err instanceof ApiError ? err.message : "Could not save."}</p>}
+      {!open && (
+        <p className="hint" style={{ margin: 0 }}>
+          {groups.length > 0 ? `${groups.length} product${groups.length === 1 ? "" : "s"}, for example "${s[0]!.alias}" → ${s[0]!.product_name}. ` : ""}
+          Approve the right ones and the assistant understands them next time without asking.
+        </p>
+      )}
+      {open && err && <p className="error-text">{err instanceof ApiError ? err.message : "Could not save."}</p>}
 
-      {s.length > 0 && (
+      {open && groups.length > 0 && (
         <>
-          <h3>Retailers picked a product for these words</h3>
+          <h3>Shops picked a product for these words</h3>
           <ul className="review-list">
-            {s.map((x) => (
-              <li key={x.id}>
+            {groups.map((g) => (
+              <li key={g[0]!.sku_id}>
                 <div className="review-text">
-                  <strong>"{x.alias}"</strong> → {x.product_name}
-                  <span className="cell-sub"> · {x.times_seen === 1 ? "once" : `${x.times_seen} times`}</span>
+                  <strong>{g[0]!.product_name}</strong>
+                  <span className="alias-chips">
+                    {g.map((x) => (
+                      <span key={x.id} className="alias-chip" title={x.times_seen === 1 ? "Seen once" : `Seen ${x.times_seen} times`}>
+                        "{x.alias}"
+                        {g.length > 1 && (
+                          <button
+                            aria-label={`Not right: ${x.alias}`}
+                            disabled={busy}
+                            onClick={() => review.mutate({ ids: [x.id], decision: "reject", aliases: [x.alias], product: x.product_name })}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </span>
                 </div>
                 <div className="row-actions">
-                  <button className="btn small primary" disabled={busy} onClick={() => review.mutate({ id: x.id, decision: "approve", alias: x.alias, product: x.product_name })}>
-                    Approve
+                  <button
+                    className="btn small"
+                    disabled={busy}
+                    onClick={() => review.mutate({ ids: g.map((x) => x.id), decision: "reject", aliases: g.map((x) => x.alias), product: g[0]!.product_name })}
+                  >
+                    Not right
                   </button>
-                  <button className="btn small" disabled={busy} onClick={() => review.mutate({ id: x.id, decision: "reject", alias: x.alias, product: x.product_name })}>
-                    Reject
+                  <button
+                    className="btn small primary"
+                    disabled={busy}
+                    onClick={() => review.mutate({ ids: g.map((x) => x.id), decision: "approve", aliases: g.map((x) => x.alias), product: g[0]!.product_name })}
+                  >
+                    {g.length === 1 ? "Approve" : `Approve ${g.length}`}
                   </button>
                 </div>
               </li>
@@ -805,7 +842,7 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
         </>
       )}
 
-      {u.length > 0 && (
+      {open && u.length > 0 && (
         <>
           <h3>Names the assistant could not find</h3>
           <ul className="review-list">

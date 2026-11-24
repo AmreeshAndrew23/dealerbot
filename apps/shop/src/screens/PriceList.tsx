@@ -26,7 +26,6 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
   const cart = useCart();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
   const [sheet, setSheet] = useState(openCart);
 
   const items = cat.data?.items ?? [];
@@ -154,49 +153,9 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
         <p className="hint list-note">Your rates, before any scheme. The dealer confirms the final bill.</p>
         {shown.length === 0 && <div className="note">No product matches “{search}”.</div>}
         <ul className="products">
-          {shown.map((i) => {
-            const m = margin(i);
-            const inCart = i.packs.reduce((n, p) => n + cart.qty(dealer.id, i.sku, p.unit), 0);
-            const isOpen = open === i.sku;
-            return (
-              <li key={i.sku} className={`product${i.in_stock ? "" : " out"}`}>
-                <button className="product-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i.sku)}>
-                  <span className="product-main">
-                    <strong>{i.name}</strong>
-                    <span className="muted">
-                      MRP {rupees(i.mrp)} · You pay {rupees(i.rate)}/{unit(i.base_unit)}
-                      {m !== null && <span className="margin"> · {m}% margin</span>}
-                    </span>
-                    {!i.in_stock && <span className="badge bad">Out of stock</span>}
-                  </span>
-                  {inCart > 0 ? <span className="in-cart">{inCart} in cart</span> : i.in_stock ? <span className="add-pill">Add</span> : null}
-                </button>
-                {isOpen && (
-                  <div className="packs">
-                    {i.packs.map((p) => {
-                      const q = cart.qty(dealer.id, i.sku, p.unit);
-                      return (
-                        <div key={p.unit} className="pack">
-                          <span className="pack-name">
-                            {unitTitle(p.unit)}
-                            {p.unit !== i.base_unit && (
-                              <span className="muted">
-                                {" "}
-                                · {p.per} {unit(i.base_unit)}
-                              </span>
-                            )}
-                            <span className="pack-price">{rupees(p.price)}</span>
-                          </span>
-                          <Stepper value={q} disabled={!i.in_stock} label={`${i.name}, ${unit(p.unit)}`} onChange={(v) => cart.set(dealer.id, i.sku, p.unit, v)} />
-                        </div>
-                      );
-                    })}
-                    {!i.in_stock && <p className="hint">Out of stock right now. Ask the dealer in the chat when it will be back.</p>}
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {shown.map((i) => (
+            <ProductRow key={i.sku} item={i} qty={(u) => cart.qty(dealer.id, i.sku, u)} onChange={(u, v) => setQty(i.sku, u, v)} />
+          ))}
         </ul>
       </div>
       {count > 0 && (
@@ -210,6 +169,65 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
       )}
       {sheet && <CartSheet dealer={dealer} priced={priced} total={total} onClose={() => (setSheet(false), openCart && go(`/d/${dealer.id}/prices`, true))} />}
     </>
+  );
+}
+
+/**
+ * A product on a phone: name and prices, then the pack (case, box, piece) as buttons and − / +
+ * right on the row. Other packs already in the cart are listed under it.
+ */
+function ProductRow({ item, qty, onChange }: { item: CatalogueItem; qty: (unit: string) => number; onChange: (unit: string, v: number) => void }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const u = picked ?? item.packs.find((p) => qty(p.unit) > 0)?.unit ?? item.packs[0]!.unit;
+  const pack = item.packs.find((p) => p.unit === u)!;
+  const others = item.packs.filter((p) => p.unit !== u && qty(p.unit) > 0);
+  const m = margin(item);
+  const n = qty(u);
+  return (
+    <li className={`product${item.in_stock ? "" : " out"}${n > 0 || others.length ? " has" : ""}`}>
+      <div className="product-top">
+        <strong>{item.name}</strong>
+        <span className="muted nowrap">MRP {rupees(item.mrp)}</span>
+      </div>
+      <span className="muted">
+        You pay {rupees(item.rate)}/{unit(item.base_unit)}
+        {m !== null && <span className="margin"> · {m}% margin</span>}
+      </span>
+      {item.in_stock ? (
+        <>
+          <div className="product-ctl">
+            {item.packs.length > 1 ? (
+              <span className="pack-seg" role="group" aria-label={`Pack for ${item.name}`}>
+                {item.packs.map((p) => (
+                  <button key={p.unit} aria-pressed={p.unit === u} onClick={() => setPicked(p.unit)}>
+                    {unit(p.unit)}
+                  </button>
+                ))}
+              </span>
+            ) : (
+              <span className="muted">{unitTitle(u)}</span>
+            )}
+            {n > 0 ? (
+              <Stepper value={n} label={`${item.name}, ${unit(u)}`} onChange={(v) => onChange(u, v)} />
+            ) : (
+              <button className="add-btn" onClick={() => onChange(u, 1)}>
+                <Icon name="plus" size={18} /> Add
+              </button>
+            )}
+          </div>
+          <span className="pack-line muted">
+            {u !== item.base_unit ? `${unitTitle(u)} of ${pack.per} = ` : ""}
+            <strong>{rupees(pack.price)}</strong>
+            {n > 1 ? ` · ${n} × = ${rupees((Math.round(Number(pack.price) * 100) * n) / 100)}` : ""}
+            {others.length > 0 ? ` · also ${others.map((p) => `${qty(p.unit)} ${unit(p.unit)}`).join(", ")}` : ""}
+          </span>
+        </>
+      ) : (
+        <p className="hint">
+          <span className="badge bad">Out of stock</span> Ask the dealer in the chat when it will be back.
+        </p>
+      )}
+    </li>
   );
 }
 

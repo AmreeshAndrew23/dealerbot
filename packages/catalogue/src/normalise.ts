@@ -41,7 +41,20 @@ const FILLER = new Set([
   "anna", "annachi", "bro", "sir", "madam", "pa", "da", "ma", "ji", "boss", "thambi",
   "venum", "vennum", "veanum", "venam", "kudunga", "kodunga", "anuppunga", "anupunga", "podunga", "podu", "send", "pls", "please", "plz",
   "the", "of", "and", "also", "um", "innum", "more", "rupees", "rupee", "rs", "ruba", "rooba", "rupa", "only",
+  "packet", "packets", "pkt", "pkts",
+  // Tamil script: rupees, packet/piece words, "I need", "brother", "please send"
+  "ரூபாய்", "ரூபா", "ருபாய்", "ரூ", "பாக்கெட்", "பாக்கெட்டு", "பாக்கட்", "பீஸ்", "எனக்கு", "வேணும்", "வேண்டும்", "அண்ணா", "கொடுங்க", "அனுப்புங்க",
 ]);
+
+/** Price points said as words ("pathu rupees", "பத்து ரூபாய்") are numbers on the pack: "Rs10". */
+const PRICE_WORDS: Record<string, string> = {
+  pathu: "10", patthu: "10", paththu: "10", "பத்து": "10",
+  anju: "5", ainthu: "5", aindhu: "5", "ஐந்து": "5", "அஞ்சு": "5",
+  padhinanju: "15", pathinanju: "15", "பதினைந்து": "15", "பதினஞ்சு": "15",
+  irupathu: "20", irubadhu: "20", "இருபது": "20",
+  muppathu: "30", muppadhu: "30", "முப்பது": "30",
+  aimbathu: "50", aimbadhu: "50", "ஐம்பது": "50",
+};
 
 /** Words that describe a kind of product, not which one ("marie biscuit" = Marie). */
 const GENERIC = new Set(["biscuit", "biscuits", "cookies", "item", "items", "product", "brand", "variety", "flavour", "flavor"]);
@@ -56,8 +69,82 @@ export function specificForm(form: string): string {
 export function matchForm(s: string): string {
   return normaliseText(s)
     .split(" ")
-    .map((w) => WORD_SYNONYMS[w] ?? w)
+    .map((w) => WORD_SYNONYMS[w] ?? PRICE_WORDS[w] ?? w)
     .filter((w) => w && !FILLER.has(w))
+    .join(" ");
+}
+
+// ---- sound-alike form, for Tamil script against English names ---------------------------------
+// Voice and typed Tamil spell brands by sound (போர்வன், மில்க்பேக்கிஸ், குட்டே காசூ). Tamil script has
+// one letter for k/g, t/d, p/b, so both sides are reduced to a rough sound skeleton before comparing.
+// Used only to offer a guess ("Did you mean ...?"), never as an exact match.
+
+const TA_VOWELS: Record<string, string> = {
+  "அ": "a", "ஆ": "aa", "இ": "i", "ஈ": "ii", "உ": "u", "ஊ": "uu", "எ": "e", "ஏ": "ee", "ஐ": "ai", "ஒ": "o", "ஓ": "oo", "ஔ": "au",
+};
+const TA_SIGNS: Record<string, string> = {
+  "ா": "aa", "ி": "i", "ீ": "ii", "ு": "u", "ூ": "uu", "ெ": "e", "ே": "ee", "ை": "ai", "ொ": "o", "ோ": "oo", "ௌ": "au", "்": "",
+};
+const TA_CONSONANTS: Record<string, string> = {
+  "க": "k", "ங": "ng", "ச": "s", "ஞ": "ny", "ட": "t", "ண": "n", "த": "t", "ந": "n", "ப": "p", "ம": "m", "ய": "y", "ர": "r",
+  "ல": "l", "வ": "v", "ழ": "l", "ள": "l", "ற": "r", "ன": "n", "ஜ": "j", "ஷ": "s", "ஸ": "s", "ஹ": "h",
+};
+
+/** Tamil script in rough English letters ("போர்பன்" -> "poorpan"); other characters unchanged. */
+export function tamilToLatin(s: string): string {
+  let out = "";
+  const ch = [...s];
+  for (let i = 0; i < ch.length; i++) {
+    const c = ch[i]!;
+    if (c === "ஃ") {
+      // ஃப = f
+      out += "f";
+      if (ch[i + 1] === "ப") i++;
+      if (ch[i + 1] && TA_SIGNS[ch[i + 1]!] !== undefined) out += TA_SIGNS[ch[++i]!];
+      continue;
+    }
+    const k = TA_CONSONANTS[c];
+    if (k !== undefined) {
+      const next = ch[i + 1];
+      if (next && TA_SIGNS[next] !== undefined) {
+        out += k + TA_SIGNS[next];
+        i++;
+      } else out += k + "a";
+      continue;
+    }
+    out += TA_VOWELS[c] ?? TA_SIGNS[c] ?? c;
+  }
+  return out;
+}
+
+export const hasTamil = (s: string) => /[஀-௿]/.test(s);
+
+/** One word as a sound skeleton: voiced/unvoiced letters merged, vowels merged, doubles collapsed. */
+function soundWord(w: string): string {
+  if (/^\d+$/.test(w)) return w;
+  const k = w
+    .replace(/ph|f/g, "p")
+    .replace(/sh|ch|z/g, "s")
+    .replace(/th|dh/g, "t")
+    .replace(/kh|gh|q|c/g, "k")
+    .replace(/bh|b/g, "p")
+    .replace(/d/g, "t")
+    .replace(/g/g, "k")
+    .replace(/w/g, "v")
+    .replace(/x/g, "ks")
+    .replace(/h/g, "")
+    .replace(/[aeiouy]+/g, "a")
+    .replace(/([^a])\1+/g, "$1")
+    .replace(/(.)a$/, "$1");
+  return k;
+}
+
+/** matchForm in Tamil-or-English sound skeleton form: what the cross-script guess compares. */
+export function soundForm(s: string): string {
+  return matchForm(s)
+    .split(" ")
+    .map((w) => soundWord(tamilToLatin(w)))
+    .filter(Boolean)
     .join(" ");
 }
 

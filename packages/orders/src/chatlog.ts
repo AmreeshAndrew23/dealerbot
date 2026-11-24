@@ -4,6 +4,7 @@
 // page, staff can take a chat over, and confirmed orders are linked to their conversation.
 import type { Tx } from "@fmcg/db";
 import type { DraftState } from "./draft";
+import { inr, MESSAGES, qtyText, type ReplyLang } from "./messages";
 
 /** channel_accounts.provider of a chat that is not on the Cloud API. */
 export type DirectProvider = "app" | "whatsapp_test";
@@ -60,16 +61,51 @@ export async function recordInbound(tx: Tx, m: InboundRecord): Promise<{ convers
 }
 
 /** A reply that has already reached the retailer (sent on WhatsApp, or visible in the app). */
+/**
+ * The order shown in an assistant reply, for the customer app to draw as a card (the text stays the
+ * message itself: staff and WhatsApp read the text). Built by code from the draft, never by the model.
+ */
+export interface OrderCard {
+  kind: "summary" | "placed";
+  lang: ReplyLang;
+  /** "placed": the order's number. "summary": set when the lines change a placed order. */
+  order_number: string | null;
+  /** "placed": the shop changed an order it had placed. */
+  updated: boolean;
+  lines: Array<{ name: string; qty: string; rate: string; amount: string }>;
+  total: string;
+}
+
+/** The card for this turn's reply: an order summary shown (new or changed), or an order just placed. */
+export function orderCard(before: DraftState, after: DraftState): OrderCard | null {
+  const m = MESSAGES[after.lang ?? "en"];
+  const lines = after.lines.map((l) => ({
+    name: l.name,
+    qty: `${qtyText(m, l.qty, l.unit)}${l.unit !== l.base_unit ? ` (${l.base_qty} ${m.unit(l.base_unit)})` : ""}`,
+    rate: `${inr(l.rate)}/${m.unit(l.base_unit)}`,
+    amount: l.amount,
+  }));
+  const total = (after.lines.reduce((t, l) => t + Math.round(Number(l.amount) * 100), 0) / 100).toFixed(2);
+  const base = { lang: after.lang ?? "en", lines, total } as const;
+  const placed = after.confirmed?.order_number;
+  if (after.status === "CONFIRMED" && placed && placed !== before.confirmed?.order_number)
+    return { ...base, kind: "placed", order_number: placed, updated: !!before.amending };
+  const shown = before.status !== "AWAITING_RETAILER" || before.version !== after.version || before.summary_hash !== after.summary_hash;
+  if (after.status === "AWAITING_RETAILER" && after.lines.length && shown)
+    return { ...base, kind: "summary", order_number: after.amending?.number ?? null, updated: false };
+  return null;
+}
+
 export async function recordSentReply(
   tx: Tx,
-  o: { tenantId: string; conversationId: string; key: string; text: string; origin?: "bot" | "human" | "system"; sentBy?: string | null },
+  o: { tenantId: string; conversationId: string; key: string; text: string; origin?: "bot" | "human" | "system"; sentBy?: string | null; card?: OrderCard | null },
 ): Promise<string | null> {
   const r = await tx.query<{ id: string }>(
     `INSERT INTO outbound_messages (tenant_id, conversation_id, dedupe_key, origin, sent_by, payload_json, policy_result, policy_reason, status, sent_at)
      VALUES ($1,$2,$3,$4,$5,$6,'ALLOW','IN_SERVICE_WINDOW','sent', now())
      ON CONFLICT (tenant_id, dedupe_key) DO NOTHING
      RETURNING id`,
-    [o.tenantId, o.conversationId, o.key, o.origin ?? "bot", o.sentBy ?? null, { kind: "text", text: o.text }],
+    [o.tenantId, o.conversationId, o.key, o.origin ?? "bot", o.sentBy ?? null, { kind: "text", text: o.text, ...(o.card ? { card: o.card } : {}) }],
   );
   return r.rows[0]?.id ?? null;
 }

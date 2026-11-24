@@ -1,53 +1,66 @@
-/* Customer app. Same colours as the staff dashboard. The web layout is in web.css. */
+/* Customer app. Look A "Kirana green" (24 Nov 2026): deep green for actions, turmeric yellow for the
+   cart and anything waiting, warm off-white paper. Same tokens as the staff dashboard and App admin.
+   The web layout is in web.css. */
 :root {
-  --bg: #eef1f5;
+  --bg: #f4f3ee;
   --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --ink: #1b2430;
-  --muted: #5d6b7c;
-  --faint: #8a96a5;
-  --line: #e2e7ee;
-  --brand: #1f3a5f;
+  --surface-2: #f7f6f1;
+  --ink: #1c2420;
+  --muted: #5d6862;
+  --faint: #87918b;
+  --line: #e3e2da;
+  --brand: #0f6b4f;
   --brand-ink: #ffffff;
-  --accent: #23798a;
-  --accent-soft: #e3f1f3;
-  --ok: #2c7a3f;
-  --ok-soft: #e6f3e9;
-  --warn: #9a5b00;
-  --warn-soft: #fff3dd;
-  --bad: #a63a3a;
-  --bad-soft: #fbe9e9;
+  --accent: #0f6b4f;
+  --accent-soft: #e2f0ea;
+  --hl: #e8a90c;
+  --hl-ink: #1f1a08;
+  --hl-soft: #fcf1d4;
+  --ok: #1f7a46;
+  --ok-soft: #e3f3e8;
+  --warn: #8a5a00;
+  --warn-soft: #fcf0d4;
+  --bad: #b2392c;
+  --bad-soft: #fbe8e5;
   --bubble-them: #ffffff;
-  --bubble-me: #d9eef1;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --bubble-me: #dcefe5;
+  --shadow: 0 1px 2px rgba(20, 30, 24, 0.06), 0 1px 3px rgba(20, 30, 24, 0.08);
   font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
   color: var(--ink);
   background: var(--bg);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.45;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f141a;
-    --surface: #171e26;
-    --surface-2: #1c242e;
-    --ink: #e6ebf1;
-    --muted: #a1adbb;
-    --faint: #7b8796;
-    --line: #2a3440;
-    --brand: #2b4f7e;
-    --accent: #5fb7c6;
-    --accent-soft: #173238;
+    --bg: #0f1412;
+    --surface: #171e1b;
+    --surface-2: #1c2521;
+    --ink: #e5ebe7;
+    --muted: #a0aca5;
+    --faint: #7c8982;
+    --line: #2a3530;
+    --brand: #17805f;
+    --accent: #5cc39b;
+    --accent-soft: #173027;
+    --hl: #f0b63a;
+    --hl-ink: #1f1a08;
+    --hl-soft: #33290f;
     --ok: #74c487;
     --ok-soft: #173123;
     --warn: #e8b25a;
     --warn-soft: #33270f;
-    --bad: #ef8f8f;
-    --bad-soft: #3a1c1c;
-    --bubble-them: #1c242e;
-    --bubble-me: #1d4048;
+    --bad: #ef8f84;
+    --bad-soft: #3a1d1a;
+    --bubble-them: #1c2521;
+    --bubble-me: #1b3d30;
   }
+}
+
+/* S5: bigger text and taps on phones (Tamil script needs the room). */
+@media (max-width: 899px) {
+  :root { font-size: 17px; }
 }
 
 * { box-sizing: border-box; }
@@ -57,10 +70,10 @@ body { background: var(--bg); overflow: hidden; -webkit-tap-highlight-color: tra
 button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr-only { position: absolute; left: -9999px; }
-.muted { color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); font-size: 0.87em; }
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 8px 16px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-weight: 600; cursor: pointer;
 }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }

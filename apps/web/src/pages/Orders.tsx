@@ -5,6 +5,7 @@ import { api, ApiError, type OrderDetail, type OrderStatus, type OrderSummary } 
 import { useCan } from "../auth";
 import { fmtFull, fmtPhone, fmtRelativeDay } from "../format";
 import { Icon } from "../icons";
+import { useWide } from "../hooks";
 
 const STATUS: Record<OrderStatus, { label: string; tone: string }> = {
   READY_FOR_REVIEW: { label: "To review", tone: "human" },
@@ -21,7 +22,7 @@ const STATUS: Record<OrderStatus, { label: string; tone: string }> = {
 const TABS = [
   { key: "review", label: "To review", statuses: ["READY_FOR_REVIEW"] },
   { key: "approved", label: "Approved", statuses: ["APPROVED", "EXPORTING", "EXPORT_UNCERTAIN", "EXPORT_FAILED", "EXPORTED"] },
-  { key: "closed", label: "Rejected / cancelled", statuses: ["REJECTED", "CANCELLED", "EXPIRED"] },
+  { key: "closed", label: "Closed", statuses: ["REJECTED", "CANCELLED", "EXPIRED"] },
   { key: "all", label: "All", statuses: [] as string[] },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -59,6 +60,38 @@ export function OrdersPage() {
   const counts = list.data?.counts ?? {};
   const countOf = (t: (typeof TABS)[number]) => (t.statuses.length ? t.statuses.reduce((n, s) => n + (counts[s] ?? 0), 0) : Object.values(counts).reduce((a, b) => a + b, 0));
   const orders = list.data?.orders ?? [];
+  const nav = useNavigate();
+  const wide = useWide();
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+  // On a computer the first order opens by itself, instead of half the screen saying "select one".
+  const first = orders[0]?.id;
+  useEffect(() => {
+    if (wide && !id && first) nav(`/orders/${first}`, { replace: true });
+  }, [wide, id, first, nav]);
+  const at = orders.findIndex((o) => o.id === id);
+  // After a decision the next order in the list opens (the decided one leaves the To review list).
+  const after = at >= 0 ? (orders[at + 1] ?? orders[at - 1])?.id : undefined;
+  // J / K move down and up the list, like mail.
+  useEffect(() => {
+    if (!wide) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+      const k = e.key.toLowerCase();
+      if (k !== "j" && k !== "k") return;
+      const to = orders[Math.max(0, Math.min(orders.length - 1, (at < 0 ? -1 : at) + (k === "j" ? 1 : -1)))];
+      if (to) {
+        e.preventDefault();
+        nav(`/orders/${to.id}`, { replace: true });
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [wide, orders, at, nav]);
 
   return (
     <div className={`wb${id ? " has-selection" : ""}`}>
@@ -67,7 +100,7 @@ export function OrdersPage() {
           <h1>Orders</h1>
           <div className="tabs" role="tablist" aria-label="Order queue">
             {TABS.map((t) => (
-              <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}>
+              <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} title={t.key === "closed" ? "Rejected, cancelled or expired" : undefined}>
                 {t.label}
                 <span className="count">{countOf(t)}</span>
               </button>
@@ -99,7 +132,29 @@ export function OrdersPage() {
           ))}
         </div>
       </div>
-      <section className="wb-detail">{id ? <OrderReview key={id} id={id} /> : <div className="empty" style={{ marginTop: 80 }}>Select an order to review it.</div>}</section>
+      <section className="wb-detail">
+        {toast && (
+          <div className="toast" role="status">
+            {toast}
+          </div>
+        )}
+        {id ? (
+          <OrderReview
+            key={id}
+            id={id}
+            keys={wide}
+            onDecided={(msg) => {
+              setToast(msg);
+              void list.refetch();
+              nav(after ? `/orders/${after}` : "/orders", { replace: true });
+            }}
+          />
+        ) : (
+          <div className="empty" style={{ marginTop: 80 }}>
+            {list.data && orders.length === 0 ? "Nothing here." : "Select an order to review it."}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -113,7 +168,13 @@ const REASONS = {
   cancel: ["Cancelled as you asked", "Out of stock", "Entered by mistake"],
 };
 
-function OrderReview({ id }: { id: string }) {
+/** True while the person types in a field: keyboard shortcuts stay out of the way. */
+const typing = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+};
+
+function OrderReview({ id, keys, onDecided }: { id: string; keys: boolean; onDecided: (message: string) => void }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const canDecide = useCan("orders.approve");
@@ -122,7 +183,21 @@ function OrderReview({ id }: { id: string }) {
   const [acked, setAcked] = useState<string[]>([]);
   const [pending, setPending] = useState<Pending>(null);
   const [reason, setReason] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
+  // A approves (when the checks allow it), R starts a rejection.
+  const shortcuts = useRef<{ approve: (() => void) | null; reject: (() => void) | null } | null>(null);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e) || !shortcuts.current) return;
+      const k = e.key.toLowerCase();
+      const run = k === "a" ? shortcuts.current.approve : k === "r" ? shortcuts.current.reject : null;
+      if (run) {
+        e.preventDefault();
+        run();
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
   // One Idempotency-Key per decision attempt: a retry after a network error reuses it.
   const key = useRef<string | null>(null);
   const keyFor = () => (key.current ??= crypto.randomUUID());
@@ -152,8 +227,8 @@ function OrderReview({ id }: { id: string }) {
       }),
     onSuccess: (r) => {
       key.current = null;
-      setNotice(`Approved. Queued for Tally as ${r.export_reference}.`);
       refresh();
+      onDecided(`${o!.order_number} approved. Queued for Tally as ${r.export_reference}.`);
     },
     onError,
   });
@@ -164,8 +239,8 @@ function OrderReview({ id }: { id: string }) {
       key.current = null;
       setPending(null);
       setReason("");
-      setNotice(kind === "reject" ? "Order rejected." : "Order cancelled.");
       refresh();
+      onDecided(`${o!.order_number} ${kind === "reject" ? "rejected" : "cancelled"}.`);
     },
     onError,
   });
@@ -179,6 +254,7 @@ function OrderReview({ id }: { id: string }) {
   const canApprove = canDecide && o.allowed.includes("approve");
   const ready = blockers.length === 0 && warnings.every((w) => acked.includes(w.code));
   const err = approve.error ?? decide.error;
+  shortcuts.current = keys && !pending ? { approve: canApprove && ready && !approve.isPending ? () => approve.mutate() : null, reject: o.allowed.includes("reject") ? () => setPending({ kind: "reject" }) : null } : null;
   const pieces = o.lines.reduce((n, l) => n + Number(l.base_quantity), 0);
 
   return (
@@ -199,11 +275,6 @@ function OrderReview({ id }: { id: string }) {
       </div>
 
       <div className="review-body">
-        {notice && (
-          <div className="banner info" role="status">
-            {notice}
-          </div>
-        )}
         {o.status === "APPROVED" && o.export_job && (
           <div className="banner info">
             <div>
@@ -369,6 +440,11 @@ function OrderReview({ id }: { id: string }) {
                 <button className="btn danger" onClick={() => setPending({ kind: "cancel" })}>
                   Cancel order
                 </button>
+              )}
+              {keys && (canApprove || o.allowed.includes("reject")) && (
+                <span className="keys-hint" aria-hidden="true">
+                  <kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>J</kbd>/<kbd>K</kbd> next / previous
+                </span>
               )}
               {canApprove && (
                 <button className="btn primary" disabled={!ready || approve.isPending} onClick={() => approve.mutate()} title={ready ? "" : "Resolve the checks above first"}>

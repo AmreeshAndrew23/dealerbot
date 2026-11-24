@@ -19,12 +19,8 @@ export function DealerScreen({ me, dealer, tab, orderId, query }: { me: Me; deal
   ];
   return (
     <div className="dealer-screen">
-      <header className="dealer-head">
-        {!wide && (
-          <button className="btn ghost" aria-label="All dealers" onClick={() => go("/")}>
-            <Icon name="back" />
-          </button>
-        )}
+      {/* On a phone the slim top bar names the dealer and the bottom tabs switch Chat / Prices / Orders. */}
+      {wide && <header className="dealer-head">
         <span className="avatar" aria-hidden="true">
           {initials(dealer.name)}
         </span>
@@ -33,7 +29,6 @@ export function DealerScreen({ me, dealer, tab, orderId, query }: { me: Me; deal
           <div className="muted">
             As {dealer.shop_name}
             {dealer.with_staff ? " · staff are replying" : ""}
-            {me.dealers.length > 1 && !wide ? ` · 1 of ${me.dealers.length} dealers` : ""}
           </div>
         </div>
         <nav className="seg" aria-label={`${dealer.name} sections`}>
@@ -45,7 +40,7 @@ export function DealerScreen({ me, dealer, tab, orderId, query }: { me: Me; deal
             </button>
           ))}
         </nav>
-      </header>
+      </header>}
       <div className="dealer-body">
         {tab === "chat" && <ChatView dealer={dealer} prefill={query.get("text") ?? ""} />}
         {tab === "prices" && <PriceList dealer={dealer} openCart={query.get("cart") === "1"} />}

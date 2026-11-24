@@ -1,25 +1,29 @@
+/* Staff dashboard. Look A "Kirana green" (24 Nov 2026), same tokens as the customer app and App admin. */
 :root {
-  --bg: #f4f6f9;
+  --bg: #f4f3ee;
   --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --ink: #1b2430;
-  --muted: #5d6b7c;
-  --faint: #8a96a5;
-  --line: #e2e7ee;
-  --brand: #1f3a5f;
+  --surface-2: #f8f7f2;
+  --ink: #1c2420;
+  --muted: #5d6862;
+  --faint: #87918b;
+  --line: #e3e2da;
+  --brand: #0f6b4f;
   --brand-ink: #ffffff;
-  --accent: #23798a;
-  --accent-soft: #e3f1f3;
-  --ok: #2c7a3f;
-  --ok-soft: #e6f3e9;
-  --warn: #9a5b00;
-  --warn-soft: #fff3dd;
-  --bad: #a63a3a;
-  --bad-soft: #fbe9e9;
+  --accent: #0f6b4f;
+  --accent-soft: #e2f0ea;
+  --hl: #e8a90c;
+  --hl-ink: #1f1a08;
+  --hl-soft: #fcf1d4;
+  --ok: #1f7a46;
+  --ok-soft: #e3f3e8;
+  --warn: #8a5a00;
+  --warn-soft: #fcf0d4;
+  --bad: #b2392c;
+  --bad-soft: #fbe8e5;
   --bubble-in: #ffffff;
-  --bubble-out: #e3f1f3;
+  --bubble-out: #dcefe5;
   --radius: 10px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow: 0 1px 2px rgba(20, 30, 24, 0.06), 0 1px 3px rgba(20, 30, 24, 0.08);
   font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -29,24 +33,27 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f141a;
-    --surface: #171e26;
-    --surface-2: #1c242e;
-    --ink: #e6ebf1;
-    --muted: #a1adbb;
-    --faint: #7b8796;
-    --line: #2a3440;
-    --brand: #2b4f7e;
-    --accent: #5fb7c6;
-    --accent-soft: #173238;
+    --bg: #0f1412;
+    --surface: #171e1b;
+    --surface-2: #1c2521;
+    --ink: #e5ebe7;
+    --muted: #a0aca5;
+    --faint: #7c8982;
+    --line: #2a3530;
+    --brand: #145c45;
+    --accent: #5cc39b;
+    --accent-soft: #173027;
+    --hl: #f0b63a;
+    --hl-ink: #1f1a08;
+    --hl-soft: #33290f;
     --ok: #74c487;
     --ok-soft: #173123;
     --warn: #e8b25a;
     --warn-soft: #33270f;
-    --bad: #ef8f8f;
-    --bad-soft: #3a1c1c;
-    --bubble-in: #1c242e;
-    --bubble-out: #173238;
+    --bad: #ef8f84;
+    --bad-soft: #3a1d1a;
+    --bubble-in: #1c2521;
+    --bubble-out: #1b3d30;
   }
 }
 
@@ -99,24 +106,24 @@ a { color: var(--accent); }
 
 /* ---------- app shell ---------- */
 .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100%; }
-.sidebar { background: var(--brand); color: #dfe7f1; display: flex; flex-direction: column; padding: 14px 10px; gap: 4px; min-width: 0; }
+.sidebar { background: var(--brand); color: #dcefe6; display: flex; flex-direction: column; padding: 14px 10px; gap: 4px; min-width: 0; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; color: #fff; font-weight: 700; }
 .brand-mark { width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,.14); display: grid; place-items: center; }
-.tenant-name { font-size: 12px; font-weight: 500; color: #b9c7d8; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tenant-name { font-size: 12px; font-weight: 500; color: #b5d3c5; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav { display: grid; gap: 2px; }
 .nav a, .nav span.disabled {
-  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: #dfe7f1; text-decoration: none; font-weight: 500;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: #dcefe6; text-decoration: none; font-weight: 500;
 }
 .nav a:hover { background: rgba(255,255,255,.08); }
 .nav a.active { background: rgba(255,255,255,.16); color: #fff; }
-.nav span.disabled { color: #8fa3bb; cursor: default; }
+.nav span.disabled { color: #8fb5a3; cursor: default; }
 .nav .soon { margin-left: auto; font-size: 10.5px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 0 6px; }
 .sidebar-foot { margin-top: auto; border-top: 1px solid rgba(255,255,255,.12); padding: 10px 8px 0; font-size: 13px; display: grid; gap: 8px; }
 .sidebar-foot .who { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-foot .role { color: #b9c7d8; font-size: 12px; }
+.sidebar-foot .role { color: #b5d3c5; font-size: 12px; }
 .sidebar-foot select { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #fff; border-radius: 6px; padding: 4px; }
 .sidebar-foot select option { color: #000; }
-.linkbtn { background: none; border: none; color: #dfe7f1; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; }
+.linkbtn { background: none; border: none; color: #dcefe6; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; }
 .main { min-width: 0; height: 100%; overflow: auto; }
 .tabbar { display: none; }
 
@@ -464,3 +471,48 @@ code { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--
 .unknown-row:first-child { border-top: 0; }
 .unknown-row .who { flex: 1 1 220px; min-width: 0; }
 .unknown-row .said { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* ======================================================================================
+   Look A additions (24 Nov 2026): Today page, faster review, folded bot messages, learned words
+   ====================================================================================== */
+.sidebar .brand-mark { background: var(--hl); color: var(--hl-ink); }
+
+/* Today */
+.today .sub { color: var(--muted); margin: 4px 0 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { display: grid; align-content: start; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: inherit; text-decoration: none; box-shadow: var(--shadow); }
+a.kpi:hover { border-color: var(--accent); }
+.kpi.hot { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 12%, var(--surface)); }
+.kpi-n { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi-l { color: var(--muted); }
+.kpi-s { font-weight: 600; font-variant-numeric: tabular-nums; }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 14px 16px 8px; }
+.card-head h2 { font-size: 16px; }
+.todo-list { list-style: none; margin: 0; padding: 0; }
+.todo-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--line); }
+.todo-main { min-width: 0; }
+.todo-list .btn { text-decoration: none; flex: none; }
+.todo-more a { font-weight: 600; }
+@media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .today-grid { grid-template-columns: 1fr; } }
+
+/* Orders: next order after a decision, keyboard */
+.wb-detail { position: relative; }
+.toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 10; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); font-weight: 600; }
+.keys-hint { margin-right: auto; color: var(--faint); font-size: 12px; align-self: center; }
+kbd { display: inline-block; min-width: 18px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); color: var(--muted); font: 600 11px/16px ui-monospace, "Cascadia Mono", monospace; text-align: center; }
+@media (max-width: 860px) { .keys-hint { display: none; } }
+
+/* Conversations: long assistant messages fold */
+.fold-btn { color: var(--accent); text-decoration: none; font-weight: 600; margin-top: 4px; font-size: 13px; }
+
+/* Catalogue: learned words grouped by product */
+.review-head-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.alias-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.alias-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; }
+.alias-chip button { border: 0; background: none; color: var(--muted); cursor: pointer; width: 22px; height: 22px; border-radius: 50%; font-size: 15px; line-height: 1; }
+.alias-chip button:hover { background: var(--bad-soft); color: var(--bad); }
+
+/* Retailers */
+.sort .select { min-width: 190px; }
+.quiet { color: var(--warn); font-weight: 600; }

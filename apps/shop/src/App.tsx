@@ -9,10 +9,10 @@
 //   #/account          account          #/d/:dealer/orders[/:id] that dealer's orders
 //   #/add              add a dealer
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type Me } from "./api";
-import { CartProvider } from "./cart";
-import { Icon, go, useRoute, useWide, type IconName } from "./ui";
+import { CartProvider, useCart } from "./cart";
+import { Icon, go, initials, useRoute, useWide, type IconName } from "./ui";
 import { AddDealer, DealerSidebar, Overview } from "./screens/Dealers";
 import { DealerScreen } from "./screens/Dealer";
 import { AllOrders } from "./screens/Orders";
@@ -101,11 +101,30 @@ function Login({ onDone }: { onDone: (me: Me) => void }) {
   );
 }
 
+/** The dealer the phone's Chat and Prices tabs open when no dealer is on screen: the last one used. */
+const LAST = "fmcg-shop-last-dealer";
+const lastDealer = () => {
+  try {
+    return localStorage.getItem(LAST);
+  } catch {
+    return null;
+  }
+};
+
 function Shell({ me }: { me: Me }) {
   const wide = useWide();
+  const cart = useCart();
   const { parts, query } = useRoute();
   const [section = "", dealerId, tab, sub] = parts;
   const dealer = section === "d" ? me.dealers.find((d) => d.id === dealerId) : undefined;
+  useEffect(() => {
+    if (!dealer) return;
+    try {
+      localStorage.setItem(LAST, dealer.id);
+    } catch {
+      /* private mode */
+    }
+  }, [dealer]);
   if (section === "d" && !dealer) {
     // A dealer that was removed (or a stale link): back to the overview.
     queueMicrotask(() => go("/", true));
@@ -113,12 +132,87 @@ function Shell({ me }: { me: Me }) {
   }
   const page = section === "orders" || section === "account" || section === "add" ? section : section === "d" ? "dealer" : "home";
   const unread = me.dealers.reduce((n, d) => n + d.unread, 0);
-  const nav: Array<{ id: string; path: string; icon: IconName; label: string; badge?: number }> = [
-    { id: "home", path: "/", icon: "home", label: "Overview", badge: wide ? 0 : unread },
+  const t = tab === "prices" || tab === "orders" ? tab : "chat";
+  const content = (
+    <>
+      {dealer && <DealerScreen me={me} dealer={dealer} tab={t} orderId={t === "orders" ? sub : undefined} query={query} />}
+      {page === "home" && <Overview me={me} />}
+      {page === "orders" && <AllOrders />}
+      {page === "account" && <Account me={me} />}
+      {page === "add" && <AddDealer />}
+    </>
+  );
+
+  if (!wide) {
+    // Phone: one slim bar on top, the main sections along the bottom within thumb reach.
+    const current = dealer ?? me.dealers.find((d) => d.id === lastDealer()) ?? me.dealers[0]!;
+    const inCart = cart.items(current.id).filter((i) => i.qty > 0).length;
+    const title = page === "orders" ? "All orders" : page === "account" ? "Account" : page === "add" ? "Add a dealer" : me.dealers[0]!.shop_name;
+    const tabs: Array<{ id: string; on: boolean; path: string; icon: IconName; label: string; badge?: number }> = [
+      { id: "home", on: page === "home" || page === "add", path: "/", icon: "home", label: "Home", badge: me.dealers.length > 1 ? unread : 0 },
+      { id: "chat", on: !!dealer && t === "chat", path: `/d/${current.id}/chat`, icon: "chat", label: "Chat", badge: current.unread },
+      { id: "prices", on: !!dealer && t === "prices", path: `/d/${current.id}/prices`, icon: "list", label: "Prices", badge: inCart },
+      {
+        id: "orders",
+        on: page === "orders" || (!!dealer && t === "orders"),
+        path: dealer ? `/d/${dealer.id}/orders` : "/orders",
+        icon: "orders",
+        label: "Orders",
+        badge: dealer ? dealer.waiting_orders : 0,
+      },
+    ];
+    return (
+      <div className="web phone">
+        <header className="topbar slim">
+          {dealer ? (
+            <button className="bar-who" onClick={() => go("/")} aria-label={me.dealers.length > 1 ? "Switch dealer" : "Home"}>
+              <span className="avatar small" aria-hidden="true">
+                {initials(dealer.name)}
+              </span>
+              <span className="bar-text">
+                <strong>{dealer.name}</strong>
+                <span>
+                  {dealer.with_staff ? "Staff are replying" : `As ${dealer.shop_name}`}
+                  {me.dealers.length > 1 ? " · tap to switch" : ""}
+                </span>
+              </span>
+            </button>
+          ) : (
+            <span className="bar-who">
+              <span className="logo" aria-hidden="true">
+                <Icon name="store" size={18} />
+              </span>
+              <span className="bar-text">
+                <strong>{title}</strong>
+                <span>{me.phone}</span>
+              </span>
+            </span>
+          )}
+          <button className="btn ghost bar-btn" aria-label="Account" aria-current={page === "account" ? "page" : undefined} onClick={() => go("/account")}>
+            <Icon name="user" />
+          </button>
+        </header>
+        <main className="main">{content}</main>
+        <nav className="bottom-tabs" aria-label="Sections">
+          {tabs.map((x) => (
+            <button key={x.id} aria-current={x.on ? "page" : undefined} onClick={() => go(x.path, !!dealer && x.path.startsWith(`/d/${dealer.id}/`))}>
+              <span className="tab-icon">
+                <Icon name={x.icon} size={23} />
+                {!!x.badge && <span className="dot-count">{x.badge > 99 ? "99+" : x.badge}</span>}
+              </span>
+              <span>{x.label}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+    );
+  }
+
+  const nav: Array<{ id: string; path: string; icon: IconName; label: string }> = [
+    { id: "home", path: "/", icon: "home", label: "Overview" },
     { id: "orders", path: "/orders", icon: "orders", label: "All orders" },
     { id: "account", path: "/account", icon: "user", label: "Account" },
   ];
-  const t = tab === "prices" || tab === "orders" ? tab : "chat";
   return (
     <div className="web">
       <header className="topbar">
@@ -133,7 +227,6 @@ function Shell({ me }: { me: Me }) {
             <button key={x.id} aria-current={page === x.id ? "page" : undefined} onClick={() => go(x.path)}>
               <Icon name={x.icon} size={18} />
               <span>{x.label}</span>
-              {!!x.badge && <span className="dot-count inline">{x.badge > 99 ? "99+" : x.badge}</span>}
             </button>
           ))}
         </nav>
@@ -143,18 +236,10 @@ function Shell({ me }: { me: Me }) {
         </div>
       </header>
       <div className="web-body">
-        {wide && (
-          <aside className="sidebar" aria-label="Your dealers">
-            <DealerSidebar me={me} current={dealer?.id} />
-          </aside>
-        )}
-        <main className="main">
-          {dealer && <DealerScreen me={me} dealer={dealer} tab={t} orderId={t === "orders" ? sub : undefined} query={query} />}
-          {page === "home" && <Overview me={me} />}
-          {page === "orders" && <AllOrders />}
-          {page === "account" && <Account me={me} />}
-          {page === "add" && <AddDealer />}
-        </main>
+        <aside className="sidebar" aria-label="Your dealers">
+          <DealerSidebar me={me} current={dealer?.id} />
+        </aside>
+        <main className="main">{content}</main>
       </div>
     </div>
   );

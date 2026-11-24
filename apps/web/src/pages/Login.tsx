@@ -15,7 +15,7 @@ export function LoginPage() {
     onSuccess: (me) => {
       qc.setQueryData(["me"], me);
       const next = params.get("next");
-      nav(next && next.startsWith("/") && !next.startsWith("//") ? next : "/conversations", { replace: true });
+      nav(next && next.startsWith("/") && !next.startsWith("//") ? next : "/", { replace: true });
     },
   });
   const submit = (e: FormEvent) => {

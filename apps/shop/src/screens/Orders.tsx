@@ -186,21 +186,36 @@ export function OrderDetail({ dealerId, id }: { dealerId: string; id: string }) 
           </div>
           <div className="panel order-side">
             <h2 className="panel-title">What happened</h2>
-            <ol className="timeline">
+            {/* What happened, then what comes next. Only what the system knows: nothing about delivery. */}
+            <ol className="steps">
               {o.timeline.map((t, i) => (
-                <li key={i} className={t.event}>
-                  <span>{EVENT[t.event]}</span>
-                  <span className="muted">
-                    {fullFmt.format(new Date(t.at))}
-                    {t.total ? ` · ${rupees(t.total)}` : ""}
+                <li key={i} className={`done ${t.event}`}>
+                  <span className="step-dot" aria-hidden="true" />
+                  <span className="step-text">
+                    <strong>{EVENT[t.event]}</strong>
+                    <span className="muted">
+                      {fullFmt.format(new Date(t.at))}
+                      {t.total ? ` · ${rupees(t.total)}` : ""}
+                    </span>
                   </span>
                 </li>
               ))}
               {o.status === "received" && (
-                <li className="next">
-                  <span>Waiting for {o.dealer.name} to accept</span>
-                  <span className="muted">You can still add or change items in the chat until then.</span>
-                </li>
+                <>
+                  <li className="current">
+                    <span className="step-dot" aria-hidden="true" />
+                    <span className="step-text">
+                      <strong>{o.dealer.name} is checking it</strong>
+                      <span className="muted">You can still add or change items in the chat until they accept it.</span>
+                    </span>
+                  </li>
+                  <li className="todo">
+                    <span className="step-dot" aria-hidden="true" />
+                    <span className="step-text">
+                      <strong>Accepted by the dealer</strong>
+                    </span>
+                  </li>
+                </>
               )}
             </ol>
             <div className="detail-actions">

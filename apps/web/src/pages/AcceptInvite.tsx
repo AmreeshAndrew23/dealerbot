@@ -26,7 +26,7 @@ export function AcceptInvitePage() {
     mutationFn: () => api<Me>("/v1/auth/accept-invite", { method: "POST", body: { token, password, display_name: name || undefined } }),
     onSuccess: (me) => {
       qc.setQueryData(["me"], me);
-      nav("/conversations", { replace: true });
+      nav("/", { replace: true });
     },
   });
   const submit = (e: FormEvent) => {

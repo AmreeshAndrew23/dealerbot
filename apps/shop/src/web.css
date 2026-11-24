@@ -152,3 +152,95 @@
 @media (max-width: 420px) {
   .topnav button span:not(.dot-count) { font-size: 13px; }
 }
+
+/* ======================================================================================
+   Look A + phone layout (24 Nov 2026)
+   ====================================================================================== */
+
+/* ---------- phone: one slim bar on top, tabs at the bottom ---------- */
+.web.phone .topbar.slim { min-height: 56px; gap: 8px; padding: 0 4px 0 12px; padding-top: env(safe-area-inset-top); }
+.bar-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: inherit; padding: 6px 0; text-align: left; font: inherit; }
+button.bar-who { cursor: pointer; }
+.bar-who .avatar { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.bar-who .logo { width: 36px; height: 36px; border-radius: 10px; background: rgba(255, 255, 255, 0.18); display: grid; place-items: center; flex: none; }
+.bar-text { display: grid; min-width: 0; line-height: 1.25; }
+.bar-text strong { font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-text span { font-size: 0.78rem; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-btn { color: #fff; min-width: 48px; }
+.bar-btn[aria-current="page"] { background: rgba(255, 255, 255, 0.18); }
+.bottom-tabs {
+  flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-tabs button {
+  display: grid; justify-items: center; gap: 2px; min-height: 60px; padding: 8px 0 6px; border: 0; background: none; cursor: pointer;
+  color: var(--muted); font-size: 0.78rem; font-weight: 600;
+}
+.bottom-tabs button[aria-current="page"] { color: var(--brand); }
+.bottom-tabs button[aria-current="page"] .tab-icon::after { content: ""; position: absolute; inset: -4px -14px; border-radius: 999px; background: var(--accent-soft); z-index: -1; }
+.bottom-tabs .tab-icon { isolation: isolate; }
+@media (prefers-color-scheme: dark) { .bottom-tabs button[aria-current="page"] { color: var(--accent); } }
+.web.phone .dealer-body .messages { padding: 12px 12px 14px; }
+.web.phone .cart-bar { bottom: 12px; }
+
+/* ---------- order card in the chat (S1) ---------- */
+.order-card {
+  flex: none; align-self: flex-start; width: min(100%, 440px); background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: var(--shadow); overflow: hidden; display: grid;
+}
+.order-card.placed { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.oc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 14px; background: color-mix(in srgb, var(--brand) 8%, var(--surface)); }
+.order-card.placed .oc-head { background: var(--ok-soft); }
+.oc-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.order-card.placed .oc-title { color: var(--ok); }
+.oc-num { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.oc-lines { list-style: none; margin: 0; padding: 0 14px; display: grid; }
+.oc-lines li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.oc-total { display: flex; justify-content: space-between; padding: 10px 14px 6px; font-weight: 800; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.oc-status { margin: 0; padding: 0 14px 6px; color: var(--muted); font-size: 0.87em; }
+.oc-actions { display: flex; gap: 8px; padding: 8px 12px 4px; }
+.oc-foot { display: flex; justify-content: space-between; align-items: center; padding: 2px 14px 6px; }
+.oc-foot .meta { font-size: 11.5px; color: var(--faint); }
+.oc-text { border-top: 1px solid var(--line); padding: 10px 14px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.92em; }
+.link.small { font-size: 0.85em; }
+
+/* ---------- big mic on an empty chat (S6) ---------- */
+.big-mic { display: grid; justify-items: center; gap: 8px; margin: 0 auto 18px; border: 0; background: none; color: var(--brand); font-weight: 700; font-size: 1rem; cursor: pointer; }
+.big-mic-dot { width: 76px; height: 76px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; box-shadow: 0 0 0 8px var(--accent-soft); }
+@media (prefers-color-scheme: dark) { .big-mic { color: var(--accent); } }
+.composer .send { width: 50px; min-width: 50px; height: 50px; }
+
+/* ---------- price list rows on a phone (S3) ---------- */
+.product { padding: 12px 12px 10px 14px; display: grid; gap: 4px; }
+.product.has { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
+.product-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.nowrap { white-space: nowrap; }
+.product-ctl { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+.pack-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.pack-seg button { min-width: 52px; min-height: 42px; padding: 0 12px; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; }
+.pack-seg button:first-child { border-left: 0; }
+.pack-seg button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); }
+.add-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 18px; border-radius: 10px; border: 1.5px solid var(--brand); background: none; color: var(--brand); font-weight: 700; cursor: pointer; }
+@media (prefers-color-scheme: dark) { .add-btn { border-color: var(--accent); color: var(--accent); } }
+.pack-line { font-size: 0.82em; }
+.product .hint { margin: 4px 0 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* the cart bar: turmeric, so it stands apart from the green buttons */
+.cart-bar { background: var(--hl); color: var(--hl-ink); }
+
+/* ---------- order steps (S4) ---------- */
+.steps { list-style: none; margin: 0 0 14px; padding: 0; display: grid; }
+.steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding-bottom: 14px; position: relative; }
+.steps li:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+.steps li.done:not(:last-child)::before { background: var(--ok); }
+.step-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); position: relative; z-index: 1; }
+.steps li.done .step-dot { background: var(--ok); border-color: var(--ok); }
+.steps li.done.rejected .step-dot,
+.steps li.done.cancelled .step-dot { background: var(--bad); border-color: var(--bad); }
+.steps li.current .step-dot { border-color: var(--hl); box-shadow: 0 0 0 4px var(--hl-soft); }
+.steps li.todo strong { color: var(--muted); font-weight: 500; }
+.step-text { display: grid; gap: 2px; }
+
+/* ---------- install the app (S7) ---------- */
+.install { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.install p { margin: 0; flex: 1; }

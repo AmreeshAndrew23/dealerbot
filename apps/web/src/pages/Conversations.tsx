@@ -5,6 +5,7 @@ import { api, ApiError, type AttentionReason, type ConversationDetail, type Conv
 import { useCan, useMe } from "../auth";
 import { fmtDayHeading, fmtFull, fmtPhone, fmtRelativeDay, fmtTime, initials, sameDay } from "../format";
 import { Icon } from "../icons";
+import { useWide } from "../hooks";
 import { rupees, StatusBadge } from "./Orders";
 
 type Filter = "ALL" | "ATTENTION" | "BOT" | "HUMAN";
@@ -48,6 +49,13 @@ function ConversationList({ selectedId }: { selectedId?: string }) {
     refetchInterval: 8_000,
     placeholderData: keepPreviousData,
   });
+  // On a computer the newest chat opens by itself instead of an empty half screen.
+  const nav = useNavigate();
+  const wide = useWide();
+  const first = list.data?.items[0]?.id;
+  useEffect(() => {
+    if (wide && !selectedId && first) nav(`/conversations/${first}`, { replace: true });
+  }, [wide, selectedId, first, nav]);
 
   return (
     <div className="conv-list">
@@ -136,6 +144,25 @@ function reviewText(code: string): string {
   return code;
 }
 
+/**
+ * Long assistant messages (a price list, an order copy) fold to their first lines, so a chat does
+ * not become a wall of text. "Show all" opens the whole message.
+ */
+function FoldText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const lines = text.split("\n");
+  if (text.length <= 600 && lines.length <= 14) return <div>{text}</div>;
+  const items = lines.filter((l) => /^\s*(•|\d+\.)\s/.test(l)).length;
+  return (
+    <div className="fold">
+      <div>{open ? text : lines.slice(0, 4).join("\n")}</div>
+      <button className="linkbtn fold-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Show less" : `Show all${items ? ` · ${items} items` : ` · ${lines.length} lines`}`}
+      </button>
+    </div>
+  );
+}
+
 function Bubble({ m }: { m: ThreadItem }) {
   const out = m.direction === "outbound";
   const blocked = m.status === "blocked";
@@ -153,7 +180,7 @@ function Bubble({ m }: { m: ThreadItem }) {
       {!m.media_url && !out && ["audio", "image", "document", "video"].includes(m.type) && !m.review_reason && (
         <span className="hint">{m.type === "audio" ? "Voice note" : m.type} · downloading…</span>
       )}
-      {m.text && <div>{m.text}</div>}
+      {m.text && (out && m.origin === "bot" ? <FoldText text={m.text} /> : <div>{m.text}</div>)}
       {!m.text && m.type === "unsupported" && <span className="hint">Unsupported message</span>}
       {m.review_reason && (
         <div className="review">

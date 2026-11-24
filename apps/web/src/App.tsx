@@ -12,6 +12,7 @@ import { CataloguePage } from "./pages/Catalogue";
 import { OrdersPage } from "./pages/Orders";
 import { RetailersPage } from "./pages/Retailers";
 import { MorePage } from "./pages/More";
+import { TodayPage } from "./pages/Today";
 import { Icon } from "./icons";
 
 export const ROLE_LABEL = { OWNER: "Owner", OPERATOR: "Operator", VIEWER: "Viewer" } as const;
@@ -38,12 +39,13 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
+  { to: "/today", label: "Today", short: "Today", icon: "home", perm: "orders.view" },
   { to: "/orders", label: "Orders", short: "Orders", icon: "orders", perm: "orders.view" },
   { to: "/conversations", label: "Conversations", short: "Chats", icon: "chat" },
   { to: "/catalogue", label: "Catalogue", short: "Catalogue", icon: "box", perm: "catalogue.view" },
   { to: "/retailers", label: "Retailers", short: "Retailers", icon: "store", perm: "orders.view" },
   { to: "/integration", label: "Tally integration", short: "Tally", icon: "plug", soon: true },
-  { to: "/staff", label: "Users", short: "Users", icon: "users", perm: "users.manage" },
+  { to: "/staff", label: "Staff", short: "Staff", icon: "users", perm: "users.manage" },
 ];
 
 /** Desktop and tablet: left sidebar. */
@@ -56,14 +58,14 @@ function Sidebar() {
     mutationFn: (tenant_id: string) => api<Me>("/v1/auth/switch-tenant", { method: "POST", body: { tenant_id } }),
     onSuccess: () => {
       qc.clear();
-      nav("/conversations");
+      nav("/");
     },
   });
   return (
     <aside className="sidebar" aria-label="Main navigation">
       <div className="brand">
         <span className="brand-mark">
-          <Icon name="logo" />
+          <Icon name="store" />
         </span>
         <span style={{ minWidth: 0 }}>
           Order Assistant
@@ -104,10 +106,13 @@ function Sidebar() {
   );
 }
 
+/** The phone's bottom tabs; everything else is under "More". */
+export const PHONE_TABS = ["/today", "/orders", "/conversations"];
+
 /** Phones: bottom tab bar with the four most used destinations; the rest live under "More". */
 function TabBar() {
   const me = useMe();
-  const tabs = NAV.filter((n) => ["/orders", "/conversations", "/catalogue"].includes(n.to) && (!n.perm || me.permissions.includes(n.perm)));
+  const tabs = NAV.filter((n) => PHONE_TABS.includes(n.to) && (!n.perm || me.permissions.includes(n.perm)));
   return (
     <nav className="tabbar" aria-label="Main navigation">
       {tabs.map((n) => (
@@ -134,6 +139,7 @@ function Shell() {
       <Sidebar />
       <main className="main">
         <Routes>
+          <Route path="/today" element={<TodayPage />} />
           <Route path="/conversations" element={<ConversationsPage />} />
           <Route path="/conversations/:id" element={<ConversationsPage />} />
           <Route path="/staff" element={<UsersPage />} />
@@ -148,12 +154,18 @@ function Shell() {
               <ComingSoon title="Tally integration" icon="plug" points={["Connector status", "Last product and price sync", "Sales Orders sent to Tally"]} />
             }
           />
-          <Route path="*" element={<Navigate to="/conversations" replace />} />
+          <Route path="*" element={<Home />} />
         </Routes>
       </main>
       <TabBar />
     </div>
   );
+}
+
+/** Start on Today for staff who see orders, otherwise on Conversations. */
+function Home() {
+  const me = useMe();
+  return <Navigate to={me.permissions.includes("orders.view") ? "/today" : "/conversations"} replace />;
 }
 
 export function App() {

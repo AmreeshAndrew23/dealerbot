@@ -1,52 +1,59 @@
-/* Platform admin app. Same colours as the staff dashboard (apps/web/src/styles.css). */
+/* App admin. Look A "Kirana green" (24 Nov 2026), same tokens as the staff dashboard. */
 :root {
-  --bg: #f4f6f9;
+  --bg: #f4f3ee;
   --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --ink: #1b2430;
-  --muted: #5d6b7c;
-  --faint: #8a96a5;
-  --line: #e2e7ee;
-  --brand: #1f3a5f;
+  --surface-2: #f8f7f2;
+  --ink: #1c2420;
+  --muted: #5d6862;
+  --faint: #87918b;
+  --line: #e3e2da;
+  --brand: #0f6b4f;
   --brand-ink: #ffffff;
-  --accent: #23798a;
-  --accent-soft: #e3f1f3;
-  --ok: #2c7a3f;
-  --ok-soft: #e6f3e9;
-  --warn: #9a5b00;
-  --warn-soft: #fff3dd;
-  --bad: #a63a3a;
-  --bad-soft: #fbe9e9;
+  --accent: #0f6b4f;
+  --accent-soft: #e2f0ea;
+  --hl: #e8a90c;
+  --hl-ink: #1f1a08;
+  --hl-soft: #fcf1d4;
+  --ok: #1f7a46;
+  --ok-soft: #e3f3e8;
+  --warn: #8a5a00;
+  --warn-soft: #fcf0d4;
+  --bad: #b2392c;
+  --bad-soft: #fbe8e5;
   --bubble-in: #ffffff;
-  --bubble-out: #e3f1f3;
+  --bubble-out: #dcefe5;
   --radius: 10px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow: 0 1px 2px rgba(20, 30, 24, 0.06), 0 1px 3px rgba(20, 30, 24, 0.08);
   font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
   color: var(--ink);
   background: var(--bg);
   font-size: 14px;
   line-height: 1.45;
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f141a;
-    --surface: #171e26;
-    --surface-2: #1c242e;
-    --ink: #e6ebf1;
-    --muted: #a1adbb;
-    --faint: #7b8796;
-    --line: #2a3440;
-    --brand: #2b4f7e;
-    --accent: #5fb7c6;
-    --accent-soft: #173238;
+    --bg: #0f1412;
+    --surface: #171e1b;
+    --surface-2: #1c2521;
+    --ink: #e5ebe7;
+    --muted: #a0aca5;
+    --faint: #7c8982;
+    --line: #2a3530;
+    --brand: #145c45;
+    --accent: #5cc39b;
+    --accent-soft: #173027;
+    --hl: #f0b63a;
+    --hl-ink: #1f1a08;
+    --hl-soft: #33290f;
     --ok: #74c487;
     --ok-soft: #173123;
     --warn: #e8b25a;
     --warn-soft: #33270f;
-    --bad: #ef8f8f;
-    --bad-soft: #3a1c1c;
-    --bubble-in: #1c242e;
-    --bubble-out: #173238;
+    --bad: #ef8f84;
+    --bad-soft: #3a1d1a;
+    --bubble-in: #1c2521;
+    --bubble-out: #1b3d30;
   }
 }
 
@@ -109,6 +116,28 @@ p { margin: 0 0 10px; }
 .pane-head p { margin: 2px 0 0; }
 .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
 .toolbar select { width: 140px; flex: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.chip-n { font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+
+/* overview pane (X1) */
+.stat.warn { border-color: var(--hl); background: var(--hl-soft); }
+.section-h { font-size: 15px; margin: 20px 0 8px; }
+.needs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.needs button { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+.needs button:hover { border-color: var(--accent); }
+
+/* orders per week (X2) */
+.block-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.block-head h3 { margin: 0; }
+.bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; }
+.bar { display: grid; grid-template-rows: 16px 90px auto; gap: 4px; justify-items: center; min-width: 0; }
+.bar-n { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bar-track { width: 100%; max-width: 34px; height: 90px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.bar-fill { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--brand) 55%, var(--surface)); }
+.bar.now .bar-fill { background: var(--brand); }
+.bar-x { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* tables */
 .table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
@@ -162,11 +191,20 @@ p { margin: 0 0 10px; }
   .pane-title .back { display: inline-flex; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .topbar { padding: 0 12px; }
-  .table th:nth-child(3), .table td:nth-child(3) { display: none; }
+  /* X3: the dealer list as cards */
+  .list-pane .table, .list-pane .table tbody, .list-pane .table tr, .list-pane .table td { display: block; }
+  .list-pane .table { background: none; border: 0; box-shadow: none; }
+  .list-pane .table thead { display: none; }
+  .list-pane .table tr { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .list-pane .table td { padding: 2px 0; border: 0; text-align: left; }
+  .list-pane .table td:last-child { position: absolute; top: 12px; right: 12px; padding: 0; }
+  .list-pane .table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 12px; }
+  .list-pane .table td[data-label] .muted.small { display: inline; margin-left: 6px; }
+  .list-pane .table tr.clickable:hover td { background: none; }
 }
 
 /* two-step sign-in */
-.qr { display: grid; place-items: center; min-height: 216px; margin: 6px 0 10px; background: #fff; border-radius: 10px; }
+.qr { display: grid; place-items: center; min-height: 216px; margin: 6px 0 10px; background: #ffffff; border-radius: 10px; }
 .manual { margin-bottom: 12px; font-size: 13px; }
 .manual summary { cursor: pointer; color: var(--accent); }
 .manual code { display: block; margin-top: 6px; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; letter-spacing: 0.06em; overflow-wrap: anywhere; }

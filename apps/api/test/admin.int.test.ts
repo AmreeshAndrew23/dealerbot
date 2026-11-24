@@ -122,7 +122,8 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
     expect((await req("POST", "/v1/admin/dealers", admin, { name: "sri murugan agencies", owner_email: "x@y.test" })).statusCode).toBe(409);
 
     const list = (await req("GET", "/v1/admin/dealers", admin)).json().dealers;
-    expect(list.find((d: any) => d.id === dealer.id)).toMatchObject({ status: "active", owners: [], pending_owner: "owner@murugan.test" });
+    // A new dealer: no shops, no orders yet (the overview shows it as "Owner invited, not joined yet").
+    expect(list.find((d: any) => d.id === dealer.id)).toMatchObject({ status: "active", owners: [], pending_owner: "owner@murugan.test", app_shops: 0, orders_week: 0, last_order_at: null });
 
     const token = new URLSearchParams(invite.accept_path.split("?")[1]).get("token");
     const acc = await app.inject({ method: "POST", url: "/v1/auth/accept-invite", payload: { token, password: PW, display_name: "Murugan" } });
@@ -134,6 +135,10 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
     const detail = (await req("GET", `/v1/admin/dealers/${dealer.id}`, admin)).json();
     expect(detail.staff).toEqual([expect.objectContaining({ email: "owner@murugan.test", role: "OWNER", active: true })]);
     expect(detail.invitations).toEqual([]);
+    // Orders per week for the dealer page's chart: always 8 weeks, oldest first, empty weeks as 0.
+    expect(detail.weekly_orders).toHaveLength(8);
+    expect(detail.weekly_orders.every((w: any) => w.orders === 0 && /^\d{4}-\d{2}-\d{2}$/.test(w.week))).toBe(true);
+    expect(detail.weekly_orders[0].week < detail.weekly_orders[7].week).toBe(true);
     const audit = await q(`SELECT action, actor_type FROM audit_events WHERE tenant_id = $1 ORDER BY created_at`, [dealer.id]);
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["tenant.created", "invitation.created", "invitation.accepted"]));
     expect(audit.find((a) => a.action === "tenant.created").actor_type).toBe("platform_admin");

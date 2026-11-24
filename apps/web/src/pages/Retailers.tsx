@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Retailer, type RetailerDraft, type UnknownSender } from "../api";
-import { fmtFull, fmtPhone } from "../format";
+import { fmtAgo, fmtFull, fmtPhone } from "../format";
 import { useMe } from "../auth";
 import { Icon } from "../icons";
 
@@ -26,6 +26,8 @@ export function RetailersPage() {
   const [panel, setPanel] = useState<Panel>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("active");
+  // "Quiet longest" puts the shops that stopped ordering first (never ordered last).
+  const [sort, setSort] = useState<"name" | "quiet">("name");
   const [notice, setNotice] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const open = (p: Panel) => {
@@ -45,14 +47,17 @@ export function RetailersPage() {
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const digits = q.replace(/\D/g, "");
-    return retailers.filter((r) => {
+    const found = retailers.filter((r) => {
       if (filter === "active" && !r.active) return false;
       if (filter === "inactive" && r.active) return false;
       if (digits.length >= 4 && r.phone.replace(/\D/g, "").includes(digits)) return true;
       const hay = [r.shop_name, r.contact_name ?? "", r.area ?? "", r.phone].join(" ").toLowerCase();
       return words.every((w) => hay.includes(w));
     });
-  }, [retailers, q, filter]);
+    if (sort === "name") return found;
+    const t = (r: Retailer) => (r.last_order_at ? Date.parse(r.last_order_at) : Infinity);
+    return [...found].sort((a, b) => t(a) - t(b));
+  }, [retailers, q, filter, sort]);
 
   return (
     <div className="page" ref={top}>
@@ -86,7 +91,7 @@ export function RetailersPage() {
           onClose={() => setPanel(null)}
           onSaved={(r) => {
             setPanel(null);
-            setNotice(`${r.shop_name} added. ${fmtPhone(r.phone)} can now order on WhatsApp.`);
+            setNotice(`${r.shop_name} added. ${fmtPhone(r.phone)} can now order. Send them an app code to order in the app.`);
             refresh();
           }}
         />
@@ -112,6 +117,13 @@ export function RetailersPage() {
           <Icon name="search" size={16} />
           <input className="input" type="search" placeholder="Search shop, person, area or number" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search retailers" />
         </div>
+        <label className="sort">
+          <span className="sr-only">Sort</span>
+          <select className="select" value={sort} onChange={(e) => setSort(e.target.value as "name" | "quiet")}>
+            <option value="name">Sort: name</option>
+            <option value="quiet">Sort: quiet longest</option>
+          </select>
+        </label>
         <div className="seg" role="group" aria-label="Show">
           {(["active", "inactive", "all"] as const).map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -126,9 +138,9 @@ export function RetailersPage() {
           <thead>
             <tr>
               <th>Shop</th>
-              <th>WhatsApp number</th>
+              <th>Phone</th>
               <th>Area</th>
-              <th className="num">Orders</th>
+              <th className="num">Last order</th>
               <th>{canEdit ? <span className="sr-only">Actions</span> : null}</th>
             </tr>
           </thead>
@@ -154,7 +166,7 @@ export function RetailersPage() {
                     {retailers.length
                       ? "No retailer matches."
                       : canEdit
-                        ? "No retailers yet. Add each shop with the WhatsApp number it orders from."
+                        ? "No retailers yet. Add each shop with the phone number it orders from."
                         : "No retailers yet. An owner or operator can add them."}
                   </div>
                 </td>
@@ -170,7 +182,7 @@ export function RetailersPage() {
                   {r.notes && <div className="cell-sub">{r.notes}</div>}
                 </td>
                 <td>
-                  <span className="stack-label">WhatsApp </span>
+                  <span className="stack-label">Phone </span>
                   {fmtPhone(r.phone)}
                 </td>
                 <td>
@@ -178,13 +190,26 @@ export function RetailersPage() {
                   {r.area ?? <span className="cell-sub">-</span>}
                 </td>
                 <td className="num">
-                  <span className="stack-label">Orders </span>
-                  {r.orders}
-                  {r.last_order_at && <div className="cell-sub">last {fmtFull(r.last_order_at)}</div>}
+                  <span className="stack-label">Last order </span>
+                  {r.last_order_at ? (
+                    <span className={quiet(r.last_order_at) ? "quiet" : ""} title={fmtFull(r.last_order_at)}>
+                      {fmtAgo(r.last_order_at)}
+                    </span>
+                  ) : (
+                    <span className="cell-sub">never</span>
+                  )}
+                  <div className="cell-sub">
+                    {r.orders} order{r.orders === 1 ? "" : "s"}
+                  </div>
                 </td>
                 <td>
                   {canEdit && (
                     <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+                      {r.active && !r.app_access && (
+                        <button className="btn small primary" onClick={() => open({ kind: "edit", retailer: r })} title="Make an access code for the customer app and send it on WhatsApp">
+                          Send app code
+                        </button>
+                      )}
                       <button className="btn small" onClick={() => open({ kind: "edit", retailer: r })}>
                         Edit
                       </button>
@@ -202,6 +227,9 @@ export function RetailersPage() {
     </div>
   );
 }
+
+/** No order for 7 days or more. */
+const quiet = (iso: string) => Date.now() - Date.parse(iso) >= 7 * 86_400_000;
 
 /** Customer app access for one retailer: create a code (shown once, with a message to pass on) or remove access. */
 function AppAccess({ retailer, onChanged }: { retailer: Retailer; onChanged?: () => void }) {

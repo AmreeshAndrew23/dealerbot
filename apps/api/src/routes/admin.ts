@@ -62,12 +62,27 @@ async function dealerDetail(id: string) {
       `SELECT id, name, status, suspended_at, suspended_reason, created_at, updated_at,
               (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active) AS retailers,
               (SELECT count(*)::int FROM skus s WHERE s.tenant_id = t.id AND s.active) AS products,
-              (SELECT count(*)::int FROM orders o WHERE o.tenant_id = t.id) AS orders
+              (SELECT count(*)::int FROM orders o WHERE o.tenant_id = t.id) AS orders,
+              (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active AND r.app_code_hash IS NOT NULL) AS app_shops,
+              (SELECT max(o.confirmed_at) FROM orders o WHERE o.tenant_id = t.id) AS last_order_at
          FROM tenants t WHERE id = $1`,
       [id],
     )
   ).rows[0];
   if (!t) throw notFound("Dealer");
+  // Orders per week for the last 8 weeks (India weeks starting Monday), oldest first, empty weeks as 0.
+  const weeks = await pool.query<{ week: string; orders: number }>(
+    `WITH w AS (
+       SELECT generate_series(date_trunc('week', (now() AT TIME ZONE 'Asia/Kolkata')::date) - interval '7 weeks',
+                              date_trunc('week', (now() AT TIME ZONE 'Asia/Kolkata')::date), interval '1 week')::date AS week)
+     SELECT w.week::text AS week,
+            (SELECT count(*)::int FROM orders o
+              WHERE o.tenant_id = $1 AND o.confirmed_at IS NOT NULL
+                AND (o.confirmed_at AT TIME ZONE 'Asia/Kolkata')::date >= w.week
+                AND (o.confirmed_at AT TIME ZONE 'Asia/Kolkata')::date < w.week + 7) AS orders
+       FROM w ORDER BY w.week`,
+    [id],
+  );
   const staff = await pool.query(
     `SELECT u.id, u.email, u.display_name, m.role, m.active,
             (SELECT max(last_seen_at) FROM sessions se WHERE se.user_id = u.id AND se.tenant_id = m.tenant_id) AS last_seen_at
@@ -80,7 +95,7 @@ async function dealerDetail(id: string) {
       WHERE tenant_id = $1 AND accepted_at IS NULL AND expires_at > now() ORDER BY created_at DESC`,
     [id],
   );
-  return { ...t, staff: staff.rows, invitations: invites.rows };
+  return { ...t, weekly_orders: weeks.rows, staff: staff.rows, invitations: invites.rows };
 }
 
 export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async (app, { secureCookie }) => {
@@ -186,6 +201,9 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
       `SELECT t.id, t.name, t.status, t.suspended_at, t.created_at,
               (SELECT count(*)::int FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS staff,
               (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active) AS retailers,
+              (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active AND r.app_code_hash IS NOT NULL) AS app_shops,
+              (SELECT count(*)::int FROM orders o WHERE o.tenant_id = t.id AND o.confirmed_at > now() - interval '7 days') AS orders_week,
+              (SELECT max(o.confirmed_at) FROM orders o WHERE o.tenant_id = t.id) AS last_order_at,
               (SELECT coalesce(json_agg(u.email ORDER BY u.email), '[]'::json)
                  FROM memberships m JOIN users u ON u.id = m.user_id
                 WHERE m.tenant_id = t.id AND m.active AND m.role = 'OWNER') AS owners,

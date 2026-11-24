@@ -19,6 +19,7 @@ import {
   getOrder,
   loadDraft,
   newDraft,
+  orderCard,
   resumeAfterStaff,
   normalisePhone,
   recordInbound,
@@ -87,10 +88,10 @@ async function conversationOf(s: RetailerSession): Promise<string | null> {
 
 /** Chat messages the shop sees: its own, the assistant's and staff's (sent ones only). */
 const CHAT_ITEMS = `
-  SELECT m.id, 'me' AS "from", m.body AS text, COALESCE(m.provider_timestamp, m.received_at) AS at
+  SELECT m.id, 'me' AS "from", m.body AS text, COALESCE(m.provider_timestamp, m.received_at) AS at, NULL::jsonb AS card
     FROM messages m WHERE m.conversation_id = $1 AND m.body IS NOT NULL
   UNION ALL
-  SELECT o.id, CASE WHEN o.origin = 'human' THEN 'staff' ELSE 'assistant' END, o.payload_json->>'text', o.created_at
+  SELECT o.id, CASE WHEN o.origin = 'human' THEN 'staff' ELSE 'assistant' END, o.payload_json->>'text', o.created_at, o.payload_json->'card'
     FROM outbound_messages o
    WHERE o.conversation_id = $1 AND o.status IN ('sent','delivered','read') AND o.payload_json->>'text' IS NOT NULL`;
 
@@ -306,7 +307,9 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
         });
         await withTx(async (tx) => {
           await saveDraft(tx, s.tenantId, rec.conversationId, turn.state);
-          if (turn.reply !== null) await recordSentReply(tx, { tenantId: s.tenantId, conversationId: rec.conversationId, key: replyKey, text: turn.reply });
+          // The app draws an order summary or a placed order as a card (the text stays the message).
+          if (turn.reply !== null)
+            await recordSentReply(tx, { tenantId: s.tenantId, conversationId: rec.conversationId, key: replyKey, text: turn.reply, card: orderCard(state, turn.state) });
           if (turn.state.status === "WITH_STAFF") await setOwnerMode(tx, s.tenantId, rec.conversationId, "HUMAN");
         });
         return { ok: true, replied: turn.reply !== null };

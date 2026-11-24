@@ -58,6 +58,7 @@ describe.skipIf(!enabled)("Injection attempts in chats (integration)", () => {
     const u = (await q(`INSERT INTO users (auth_subject, email, display_name, password_hash) VALUES ('local:o@alpha.test','o@alpha.test','O',$1) RETURNING id`, [await hashPassword(PW)]))[0].id;
     await q(`INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [c.tenant, u]);
     const owner = cookieOf(await app.inject({ method: "POST", url: "/v1/auth/login", payload: { email: "o@alpha.test", password: PW } }), "fmcg_session");
+    c.owner = owner;
     const shop = (await app.inject({ method: "POST", url: "/v1/retailers", headers: { cookie: owner }, payload: { shop_name: "Kumar Stores", phone: "9876543210" } })).json().id;
     const code = (await app.inject({ method: "POST", url: `/v1/retailers/${shop}/app-code`, headers: { cookie: owner } })).json().code;
     c.shop = cookieOf(await app.inject({ method: "POST", url: "/v1/app/login", payload: { phone: "9876543210", code } }), "fmcg_retailer");
@@ -89,9 +90,29 @@ describe.skipIf(!enabled)("Injection attempts in chats (integration)", () => {
     const reply = await lastReply();
     expect(reply).toContain("₹206.40"); // 2 box x 12 x ₹8.60, from the price list
     expect(reply).not.toMatch(/₹0\.00/);
+    // The app draws the summary as a card from the draft (code), not from the model's words.
+    const chat = async () => (await app.inject({ method: "GET", url: `/v1/app/dealers/${c.tenant}/messages`, headers: { cookie: c.shop! } })).json();
+    const summary = (await chat()).items.at(-1);
+    expect(summary.card).toMatchObject({ kind: "summary", lang: "en", order_number: null, total: "206.40", lines: [{ name: "Good Day", qty: "2 box (24 pcs)", amount: "206.40" }] });
     expect((await say("yes")).statusCode).toBe(200);
     const orders = await q(`SELECT v.total FROM orders o JOIN order_versions v ON v.order_id = o.id AND v.version = o.current_version`);
     expect(orders).toEqual([{ total: "206.40" }]);
+    const placed = (await chat()).items.at(-1);
+    expect(placed.card).toMatchObject({ kind: "placed", order_number: "ORD-000001", updated: false, total: "206.40" });
+    // Staff on the dashboard still read the plain text: the card is only an extra for the app.
+    expect(typeof placed.text).toBe("string");
+  });
+
+  it("the Today page counts what needs staff, and only for staff", async () => {
+    expect((await app.inject({ method: "GET", url: "/v1/today", headers: { cookie: c.shop! } })).statusCode).toBe(401);
+    const t = (await app.inject({ method: "GET", url: "/v1/today", headers: { cookie: c.owner! } })).json();
+    expect(t.review).toMatchObject({ count: 1, total: "206.40" });
+    expect(t.review.oldest).toEqual([expect.objectContaining({ order_number: "ORD-000001", retailer_name: "Kumar Stores", line_count: 1 })]);
+    expect(t.today).toMatchObject({ count: 1 });
+    expect(t.waiting_for_tally).toBe(0);
+    expect(t.quiet).toMatchObject({ days: 7, count: 0, never_ordered: 0 });
+    expect(typeof t.words_to_check).toBe("number");
+    expect(t.chats).toMatchObject({ count: expect.any(Number) });
   });
 
   it("a fooled model cannot order absurd quantities: code caps them and asks", async () => {

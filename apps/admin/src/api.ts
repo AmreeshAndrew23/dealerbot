@@ -55,6 +55,11 @@ export interface DealerRow {
   created_at: string;
   staff: number;
   retailers: number;
+  /** Shops that can sign in to the customer app. */
+  app_shops: number;
+  /** Orders placed in the last 7 days. */
+  orders_week: number;
+  last_order_at: string | null;
   owners: string[];
   /** Email of an unused owner invite, when the dealer has no owner yet (or another is invited). */
   pending_owner: string | null;
@@ -80,6 +85,10 @@ export interface DealerDetail {
   retailers: number;
   products: number;
   orders: number;
+  app_shops: number;
+  last_order_at: string | null;
+  /** Orders per week, the last 8 weeks, oldest first (week = Monday's date). */
+  weekly_orders: Array<{ week: string; orders: number }>;
   staff: Array<{ id: string; email: string; display_name: string; role: Role; active: boolean; last_seen_at: string | null }>;
   invitations: Invite[];
 }

@@ -1,7 +1,7 @@
 // Catalogue search (architecture 8.3 step 3): finds real SKUs for a product phrase using names and
 // approved aliases. Trigram scoring mirrors PostgreSQL pg_trgm so it can move into SQL later.
 // The result says whether the phrase is resolved, ambiguous (needs a question, gate 5) or unknown.
-import { matchForm, normaliseText, specificForm } from "./normalise";
+import { hasTamil, matchForm, normaliseText, soundForm, specificForm } from "./normalise";
 
 export interface Matchable {
   sku: string;
@@ -27,6 +27,7 @@ export type MatchResult =
 
 export const MATCH_MIN = 0.45; // below this a candidate is not offered at all
 export const MATCH_MARGIN = 0.15; // the winner must lead the runner-up by this much
+const SOUND_WEIGHT = 0.95; // a sound-alike is a slightly weaker guess than a spelling match
 
 function trigrams(s: string): Set<string> {
   const out = new Set<string>();
@@ -88,6 +89,8 @@ export function matchProduct(phrase: string, products: Matchable[]): MatchResult
       const q = matchForm(phrase);
       const qx = expandInitials(q, nameForm);
       const qs = specificForm(q);
+      const tamilQuery = hasTamil(phrase);
+      const qSound = soundForm(phrase);
       let best: Candidate = { sku: p.sku, score: 0, via: p.name };
       for (const text of [p.name, ...p.aliases]) {
         // Exact = the words the retailer typed are this product's name or an approved alias
@@ -99,9 +102,11 @@ export function matchProduct(phrase: string, products: Matchable[]): MatchResult
         // Everything below is a guess (spelling, synonyms, initials, generic words) and is only
         // ever offered to the retailer as a choice.
         const t = matchForm(text);
+        // Tamil script in the message: compare by sound too (Tamil has one letter for p/b, k/g, t/d).
+        const sound = tamilQuery ? SOUND_WEIGHT * scoreForms(qSound, soundForm(text)) : 0;
         const s = Math.min(
           0.99,
-          Math.max(scoreForms(q, t), qx !== q ? scoreForms(qx, t) : 0, qs ? scoreForms(qs, t) : 0),
+          Math.max(scoreForms(q, t), qx !== q ? scoreForms(qx, t) : 0, qs ? scoreForms(qs, t) : 0, sound),
         );
         if (s > best.score) best = { sku: p.sku, score: s, via: text };
       }

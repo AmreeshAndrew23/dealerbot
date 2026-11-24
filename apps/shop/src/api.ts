@@ -52,11 +52,22 @@ export interface Me {
   added?: string;
 }
 
+/** An order summary or a placed order in an assistant reply, drawn as a card (made by code, not the model). */
+export interface OrderCard {
+  kind: "summary" | "placed";
+  lang: "en" | "ta";
+  order_number: string | null;
+  updated: boolean;
+  lines: Array<{ name: string; qty: string; rate: string; amount: string }>;
+  total: string;
+}
+
 export interface ChatMessage {
   id: string;
   from: "me" | "assistant" | "staff";
   text: string;
   at: string;
+  card?: OrderCard | null;
 }
 
 export interface Chat {

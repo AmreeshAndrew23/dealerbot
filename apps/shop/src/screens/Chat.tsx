@@ -1,8 +1,8 @@
 // Chat with one dealer: the order assistant answers, or the dealer's staff when they take over.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, type Chat, type ChatMessage, type Dealer } from "../api";
-import { Icon, dayHeading, dayKey, go, rich, timeFmt } from "../ui";
+import { api, ApiError, type Chat, type ChatMessage, type Dealer, type OrderCard } from "../api";
+import { Icon, dayHeading, dayKey, go, rich, rupees, timeFmt } from "../ui";
 import { MAX_SECONDS, canRecord, transcribe, useRecorder } from "../voice";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -30,6 +30,8 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
   // Words from a voice recording wait in the box with a reminder to check them: nothing is sent
   // until the shop presses send, so a mishearing never becomes an order.
   const [heard, setHeard] = useState(false);
+  // "Change" on an order card: a hint above the box says how to change it.
+  const [changing, setChanging] = useState(false);
   const micOk = canRecord();
   const voice = useRecorder(async (audio) => {
     try {
@@ -71,6 +73,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
     setPending((list) => [...list, p]);
     setText("");
     setHeard(false);
+    setChanging(false);
     if (prefill) go(`/d/${dealer.id}/chat`, true);
     void deliver(p);
   };
@@ -118,6 +121,14 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
               Type your order the way you would say it, in English, Tamil or Tanglish. For example: <em>2 box Good Day, 1 case Marie Gold</em>.
               {micOk ? " Or tap the microphone and say it." : ""} Or pick items from the price list.
             </p>
+            {micOk && (
+              <button className="big-mic" onClick={() => void voice.start()}>
+                <span className="big-mic-dot" aria-hidden="true">
+                  <Icon name="mic" size={30} />
+                </span>
+                Speak your order
+              </button>
+            )}
             <div className="chips">
               <button className="chip" onClick={() => send("Hi")}>
                 Say hi
@@ -131,7 +142,22 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
         {items.map((m, i) => (
           <Fragment key={m.id}>
             {(i === 0 || dayKey.format(new Date(items[i - 1]!.at)) !== dayKey.format(new Date(m.at))) && <div className="day">{dayHeading(m.at)}</div>}
-            <Bubble m={m} dealer={dealer.name} />
+            {m.card ? (
+              <OrderCardView
+                m={m}
+                card={m.card}
+                // Buttons only on the summary the assistant is waiting on (the newest message).
+                live={m.card.kind === "summary" && i === items.length - 1 && !!chat.data?.awaiting_confirmation && pending.length === 0}
+                onConfirm={() => send("YES")}
+                onChange={() => {
+                  setChanging(true);
+                  box.current?.focus();
+                }}
+                onOpen={() => go(`/d/${dealer.id}/orders`, true)}
+              />
+            ) : (
+              <Bubble m={m} dealer={dealer.name} />
+            )}
           </Fragment>
         ))}
         {pending.map((p) => (
@@ -160,7 +186,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
       {!withStaff && items.length > 0 && pending.length === 0 && (
         <div className="quick" role="group" aria-label="Quick replies">
           {/* YES only while the assistant's last message asks for it, so a stray tap orders nothing. */}
-          {chat.data?.awaiting_confirmation && items.at(-1)?.from === "assistant" && (
+          {chat.data?.awaiting_confirmation && items.at(-1)?.from === "assistant" && !items.at(-1)?.card && (
             <button className="chip small strong" onClick={() => send("YES")}>
               YES, place the order
             </button>
@@ -182,6 +208,14 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
         </div>
       )}
       {heard && text.trim() && voice.state.kind === "idle" && <div className="voice-note">Check the words we heard, fix any mistakes, then send.</div>}
+      {changing && !heard && voice.state.kind === "idle" && (
+        <div className="voice-note">
+          Type or say the change, for example “remove Bourbon” or “3 box Good Day”.
+          <button className="retry" onClick={() => setChanging(false)}>
+            OK
+          </button>
+        </div>
+      )}
       {voice.state.kind === "recording" || voice.state.kind === "working" ? (
         <div className="composer recording" aria-live="polite">
           {voice.state.kind === "recording" ? (
@@ -250,6 +284,100 @@ function Bubble({ m, dealer }: { m: ChatMessage; dealer: string }) {
       {m.from === "staff" && <div className="origin">{dealer} staff</div>}
       <div>{mine ? m.text : rich(m.text)}</div>
       <div className="meta">{timeFmt.format(new Date(m.at))}</div>
+    </div>
+  );
+}
+
+const CARD_WORDS = {
+  en: {
+    check: "Check your order",
+    changes: (n: string) => `Changes to ${n}`,
+    notSent: "Not placed yet",
+    total: "Total",
+    confirm: "Confirm order",
+    change: "Change",
+    placed: "Order placed",
+    updated: "Order updated",
+    waiting: "Waiting for the dealer to check it",
+    see: "See my orders",
+    more: "Show full message",
+    less: "Hide message",
+  },
+  ta: {
+    check: "உங்கள் ஆர்டரைச் சரிபாருங்கள்",
+    changes: (n: string) => `${n} மாற்றங்கள்`,
+    notSent: "இன்னும் அனுப்பப்படவில்லை",
+    total: "மொத்தம்",
+    confirm: "ஆர்டரை உறுதிசெய்",
+    change: "மாற்று",
+    placed: "ஆர்டர் உறுதி செய்யப்பட்டது",
+    updated: "ஆர்டர் மாற்றப்பட்டது",
+    waiting: "டீலர் சரிபார்க்கக் காத்திருக்கிறது",
+    see: "என் ஆர்டர்கள்",
+    more: "முழு செய்தி",
+    less: "மறை",
+  },
+};
+
+/**
+ * An order summary (waiting for the shop's confirmation) or a placed order, as a card. The full
+ * message is one tap away, so nothing the assistant wrote is hidden for good.
+ */
+function OrderCardView({ m, card, live, onConfirm, onChange, onOpen }: { m: ChatMessage; card: OrderCard; live: boolean; onConfirm: () => void; onChange: () => void; onOpen: () => void }) {
+  const w = CARD_WORDS[card.lang] ?? CARD_WORDS.en;
+  const [full, setFull] = useState(false);
+  const placed = card.kind === "placed";
+  return (
+    <div className={`order-card${placed ? " placed" : ""}`} lang={card.lang}>
+      <div className="oc-head">
+        <span className="oc-title">
+          {placed && <Icon name="check" size={18} />}
+          {placed ? (card.updated ? w.updated : w.placed) : card.order_number ? w.changes(card.order_number) : w.check}
+        </span>
+        {placed ? <span className="oc-num">{card.order_number}</span> : <span className="badge wait">{w.notSent}</span>}
+      </div>
+      <ul className="oc-lines">
+        {card.lines.map((l, i) => (
+          <li key={i}>
+            <span className="line-name">
+              {l.name}
+              <span className="muted">
+                {l.qty} × {l.rate}
+              </span>
+            </span>
+            <span className="line-amount">{rupees(l.amount)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="oc-total">
+        <span>{w.total}</span>
+        <span>{rupees(card.total)}</span>
+      </div>
+      {placed && <p className="oc-status">{w.waiting}</p>}
+      {live && (
+        <div className="oc-actions">
+          <button className="btn" onClick={onChange}>
+            {w.change}
+          </button>
+          <button className="btn primary grow" onClick={onConfirm}>
+            {w.confirm}
+          </button>
+        </div>
+      )}
+      {placed && (
+        <div className="oc-actions">
+          <button className="btn grow" onClick={onOpen}>
+            {w.see}
+          </button>
+        </div>
+      )}
+      <div className="oc-foot">
+        <button className="link small" aria-expanded={full} onClick={() => setFull(!full)}>
+          {full ? w.less : w.more}
+        </button>
+        <span className="meta">{timeFmt.format(new Date(m.at))}</span>
+      </div>
+      {full && <div className="oc-text">{rich(m.text)}</div>}
     </div>
   );
 }

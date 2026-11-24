@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useMe } from "../auth";
-import { ROLE_LABEL, useSignOut } from "../App";
+import { PHONE_TABS, ROLE_LABEL, useSignOut } from "../App";
 import { Icon } from "../icons";
 
 interface NavItem {
@@ -15,7 +15,7 @@ interface NavItem {
 export function MorePage({ nav }: { nav: NavItem[] }) {
   const me = useMe();
   const signOut = useSignOut();
-  const items = nav.filter((n) => !["/orders", "/conversations", "/catalogue"].includes(n.to) && (!n.perm || me.permissions.includes(n.perm)));
+  const items = nav.filter((n) => !PHONE_TABS.includes(n.to) && (!n.perm || me.permissions.includes(n.perm)));
   return (
     <div className="page">
       <div className="card card-pad account">

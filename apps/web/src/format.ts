@@ -48,3 +48,13 @@ export function fmtPhone(e164: string | null | undefined): string {
   const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
   return m ? `+91 ${m[1]} ${m[2]}` : e164;
 }
+
+/** "today", "yesterday", "6 days ago", "3 weeks ago", "2 months ago" (India days). */
+export function fmtAgo(iso: string): string {
+  const days = Math.round((Date.parse(dayKey.format(new Date())) - Date.parse(dayKey.format(new Date(iso)))) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  return `${Math.floor(days / 30)} months ago`;
+}

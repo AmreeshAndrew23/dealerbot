@@ -90,6 +90,19 @@ describe("matcher (gate 5: ambiguity is never resolved silently)", () => {
     expect(m("biscuits").kind).toBe("ambiguous");
   });
 
+  it("offers sound-alike Tamil spellings (voice) as a choice, never as an exact match", () => {
+    // A real voice order: "போர்வன் பத்து ரூபாய் பாக்கெட்டு, மில்க்பேக்கிஸ்வர், குட்டே காசூ குக்கி பத்து ரூபாய்".
+    const top = (q: string) => {
+      const r = m(q);
+      expect(r.kind).toBe("ambiguous");
+      return r.candidates[0]?.sku;
+    };
+    expect(top("போர்வன் பத்து ரூபாய் பாக்கெட்டு")).toBe("BR-BOUR-10");
+    expect(top("மில்க்பேக்கிஸ்வர்")).toBe("BR-MB-10");
+    expect(top("குட்டே காசூ குக்கி பத்து ரூபாய்")).toBe("BR-GD-CASH-10");
+    expect(m("tiger pathu rupees").candidates[0]?.sku).toBe("BR-TIG-10");
+  });
+
   it("finds nothing rather than guessing", () => {
     expect(m("kurkure").kind).toBe("none");
   });
