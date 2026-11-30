@@ -4,6 +4,7 @@
 // Runs only when TEST_DATABASE_URL points at a database whose name ends in "_test" (it is wiped).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import { SHOP_DETAILS } from "./shop-details";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -64,29 +65,37 @@ describe.skipIf(!enabled)("Retailers (integration)", () => {
   });
 
   it("an owner adds a retailer; the number is normalised to +91…", async () => {
-    const res = await send(c.ownerA!, "POST", "/v1/retailers", { shop_name: " Murugan Stores ", contact_name: "Murugan anna", phone: "98765 43210", area: "T Nagar" });
+    const res = await send(c.ownerA!, "POST", "/v1/retailers", { ...SHOP_DETAILS, shop_name: " Murugan Stores ", contact_name: "Murugan anna", phone: "98765 43210", area: "T Nagar" });
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ shop_name: "Murugan Stores", contact_name: "Murugan anna", phone: "+919876543210", area: "T Nagar", active: true, orders: 0 });
+    expect(res.json()).toMatchObject({ shop_name: "Murugan Stores", contact_name: "Murugan anna", phone: "+919876543210", area: "T Nagar", active: true, orders: 0, city: "Chennai", gstin: "33ABCDE1234F1Z5", pan: "ABCDE1234F" });
     c.murugan = res.json().id;
   });
 
+  it("a new shop needs owner, address, city, PIN and GSTIN; PAN comes from the GSTIN and must match it", async () => {
+    const bare = await send(c.ownerA!, "POST", "/v1/retailers", { shop_name: "Bare Stores", phone: "9000000009" });
+    expect(bare.statusCode).toBe(400);
+    expect(bare.json().error.details.fields.map((f: { path: string }) => f.path).sort()).toEqual(["address_line", "city", "contact_name", "gstin", "pan", "pincode"]);
+    const wrong = await send(c.ownerA!, "POST", "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Bare Stores", phone: "9000000009", pan: "ZZZZZ9999Z" });
+    expect(wrong.json().error.details.fields).toEqual([expect.objectContaining({ path: "pan" })]);
+  });
+
   it("refuses a bad number and a number another retailer already uses", async () => {
-    expect((await send(c.ownerA!, "POST", "/v1/retailers", { shop_name: "X", phone: "123" })).statusCode).toBe(400);
-    const dup = await send(c.ownerA!, "POST", "/v1/retailers", { shop_name: "Other", phone: "+91 98765-43210" });
+    expect((await send(c.ownerA!, "POST", "/v1/retailers", { ...SHOP_DETAILS, shop_name: "X", phone: "123" })).statusCode).toBe(400);
+    const dup = await send(c.ownerA!, "POST", "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Other", phone: "+91 98765-43210" });
     expect(dup.statusCode).toBe(409);
     expect(dup.json().error.code).toBe("PHONE_EXISTS");
   });
 
   it("viewers can see the list but not change it", async () => {
     expect((await get(c.viewerA!, "/v1/retailers")).json().retailers).toHaveLength(1);
-    expect((await send(c.viewerA!, "POST", "/v1/retailers", { shop_name: "V", phone: "9000000001" })).statusCode).toBe(403);
+    expect((await send(c.viewerA!, "POST", "/v1/retailers", { ...SHOP_DETAILS, shop_name: "V", phone: "9000000001" })).statusCode).toBe(403);
     expect((await send(c.viewerA!, "PATCH", `/v1/retailers/${c.murugan}`, { active: false })).statusCode).toBe(403);
   });
 
   it("another distributor neither sees it nor is blocked by it (same number allowed there)", async () => {
     expect((await get(c.ownerB!, "/v1/retailers")).json().retailers).toEqual([]);
     expect((await send(c.ownerB!, "PATCH", `/v1/retailers/${c.murugan}`, { active: false })).statusCode).toBe(404);
-    expect((await send(c.ownerB!, "POST", "/v1/retailers", { shop_name: "Murugan (Beta)", phone: "9876543210" })).statusCode).toBe(201);
+    expect((await send(c.ownerB!, "POST", "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Murugan (Beta)", phone: "9876543210" })).statusCode).toBe(201);
   });
 
   it("deactivating is audited, and the lookup the bot uses respects tenant and status", async () => {
@@ -119,5 +128,32 @@ describe.skipIf(!enabled)("Retailers (integration)", () => {
     const r = (await get(c.ownerA!, "/v1/retailers")).json().retailers[0];
     expect(r.orders).toBe(1);
     expect(r.last_order_at).toBeTruthy();
+  });
+  it("bulk upload: preview first, matched by phone inside this dealer only, nothing saved on an error", async () => {
+    const csv = [
+      "Shop Name,Phone,Area,Owner,Address,City,PIN,GSTIN",
+      "EXAMPLE Shop,90000 00000,X,,,,,",
+      // A known shop: only the columns given change, so its details need not be repeated.
+      "Murugan Stores,98765 43210,Anna Nagar,Murugan anna,\"1, Main Road\",Chennai,600001,33ABCDE1234F1Z5",
+      "Kannan Stores,90030 10007,Chromepet,Kannan,5 GST Road,Chennai,600044,33KANNA1234K1Z9",
+    ].join("\n");
+    expect((await send(c.viewerA!, "POST", "/v1/retailers/import", { csv, dry_run: true })).statusCode).toBe(403);
+    const pre = (await send(c.ownerA!, "POST", "/v1/retailers/import", { csv, dry_run: true })).json();
+    expect(pre).toMatchObject({ applied: false, counts: { create: 1, update: 1, skipped: 1 }, errors: [] });
+    expect(pre.items.find((i: { name: string }) => i.name === "Murugan Stores").changes).toEqual({ area: { from: "T Nagar", to: "Anna Nagar" } });
+    expect((await get(c.ownerA!, "/v1/retailers")).json().retailers).toHaveLength(1);
+
+    const bad = (await send(c.ownerA!, "POST", "/v1/retailers/import", { csv: csv + "\nNo Phone,abc,\nKannan again,9003010007,", dry_run: false })).json();
+    expect(bad.applied).toBe(false);
+    expect(bad.errors.map((e: { line: number }) => e.line)).toEqual([5, 6]);
+    expect((await get(c.ownerA!, "/v1/retailers")).json().retailers).toHaveLength(1);
+
+    const saved = (await send(c.ownerA!, "POST", "/v1/retailers/import", { csv, dry_run: false })).json();
+    expect(saved).toMatchObject({ applied: true, counts: { create: 1, update: 1 } });
+    const mine = (await get(c.ownerA!, "/v1/retailers")).json().retailers;
+    expect(mine.map((r: { shop_name: string; area: string }) => r.shop_name + "/" + r.area).sort()).toEqual(["Kannan Stores/Chromepet", "Murugan Stores/Anna Nagar"]);
+    // Beta has its own shop on the same phone: untouched.
+    expect((await get(c.ownerB!, "/v1/retailers")).json().retailers.map((r: { shop_name: string; area: string | null }) => [r.shop_name, r.area])).toEqual([["Murugan (Beta)", null]]);
+    expect((await q("SELECT 1 FROM audit_events WHERE action = 'retailers.imported'"))).toHaveLength(1);
   });
 });

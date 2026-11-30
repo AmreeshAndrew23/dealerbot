@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import type { Extractor } from "@fmcg/orders";
+import { SHOP_DETAILS } from "./shop-details";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -71,9 +72,9 @@ describe.skipIf(!enabled)("Customer app with several dealers (integration)", () 
     const z = await dealer("Zeta Traders", [{ sku: "Z-1", name: "Zeta Rusk", pack_units: { BOX: 6 }, mrp: 40, dealer_price: "33.00" }]);
     Object.assign(c, { A: a.t, B: b.t, Z: z.t, ownerA: a.owner, ownerB: b.owner, ownerZ: z.owner });
     // The same shop is a customer of all three dealers; Zeta has not given it app access.
-    c.rA = (await post(a.owner, "/v1/retailers", { shop_name: "Murugan Stores", phone: PHONE })).json().id;
-    c.rB = (await post(b.owner, "/v1/retailers", { shop_name: "Murugan Stores (Main Rd)", phone: "98450 00001" })).json().id;
-    c.rZ = (await post(z.owner, "/v1/retailers", { shop_name: "Murugan", phone: PHONE })).json().id;
+    c.rA = (await post(a.owner, "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Murugan Stores", phone: PHONE })).json().id;
+    c.rB = (await post(b.owner, "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Murugan Stores (Main Rd)", phone: "98450 00001" })).json().id;
+    c.rZ = (await post(z.owner, "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Murugan", phone: PHONE })).json().id;
     c.codeA = (await post(a.owner, `/v1/retailers/${c.rA}/app-code`)).json().code;
     c.codeB = (await post(b.owner, `/v1/retailers/${c.rB}/app-code`)).json().code;
     // Prime the products' stock counts: Milk Bikis is out of stock at Beta.

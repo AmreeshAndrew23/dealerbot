@@ -234,7 +234,17 @@ export function CataloguePage() {
                 </td>
                 <td>
                   <span className="stack-label">Packs </span>
-                  {packText(p.pack_units, p.base_unit)}
+                  <span className="pack-list">
+                    {Object.entries(p.pack_units)
+                      .filter(([u]) => u !== p.base_unit)
+                      .sort((a, b) => a[1] - b[1])
+                      .map(([u, n]) => (
+                        <span key={u} className="pack-chip">
+                          {u.toLowerCase()} <b>{n}</b>
+                        </span>
+                      ))}
+                    {Object.keys(p.pack_units).every((u) => u === p.base_unit) && <span className="cell-sub">per {p.base_unit.toLowerCase()}</span>}
+                  </span>
                 </td>
                 <td>
                   <span className="stack-label">In stock </span>

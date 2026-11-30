@@ -64,7 +64,7 @@ function Login({ onDone }: { onDone: (me: Me) => void }) {
     <div className="login">
       <section className="login-hero" aria-hidden="true">
         <span className="logo">
-          <Icon name="store" size={22} />
+          <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <h2>All your distributors in one place</h2>
         <ul>
@@ -75,7 +75,7 @@ function Login({ onDone }: { onDone: (me: Me) => void }) {
       </section>
       <form className="card" onSubmit={submit}>
         <span className="logo" aria-hidden="true">
-          <Icon name="store" size={22} />
+          <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <h1>Order from your dealers</h1>
         <p className="sub">Sign in with your shop's phone number and the access code a dealer sent you. You can add your other dealers after signing in.</p>
@@ -180,7 +180,7 @@ function Shell({ me }: { me: Me }) {
           ) : (
             <span className="bar-who">
               <span className="logo" aria-hidden="true">
-                <Icon name="store" size={18} />
+                <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
               </span>
               <span className="bar-text">
                 <strong>{title}</strong>
@@ -218,9 +218,9 @@ function Shell({ me }: { me: Me }) {
       <header className="topbar">
         <button className="brand" onClick={() => go("/")}>
           <span className="logo" aria-hidden="true">
-            <Icon name="store" size={18} />
+            <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
           </span>
-          <span className="brand-name">Order portal</span>
+          <span className="brand-name">OrderLine</span>
         </button>
         <nav className="topnav" aria-label="Sections">
           {nav.map((x) => (
@@ -236,9 +236,12 @@ function Shell({ me }: { me: Me }) {
         </div>
       </header>
       <div className="web-body">
-        <aside className="sidebar" aria-label="Your dealers">
-          <DealerSidebar me={me} current={dealer?.id} />
-        </aside>
+        {/* One dealer: the header already names it, so the list would only take room. */}
+        {me.dealers.length > 1 && (
+          <aside className="sidebar" aria-label="Your dealers">
+            <DealerSidebar me={me} current={dealer?.id} />
+          </aside>
+        )}
         <main className="main">{content}</main>
       </div>
     </div>

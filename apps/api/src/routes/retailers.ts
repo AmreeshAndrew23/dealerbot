@@ -7,10 +7,10 @@ import type { FastifyPluginAsync } from "fastify";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { withTenantTx, writeAudit } from "@fmcg/db";
-import { diffRetailer, getRetailer, insertRetailer, listRetailers, RetailerInput, setAppCode, updateRetailer } from "@fmcg/orders";
+import { diffRetailer, getRetailer, newShopIssues, panFromGstin, importRetailers, insertRetailer, listRetailers, RETAILER_CSV_SPEC, RetailerInput, retailerTemplateCsv, setAppCode, updateRetailer } from "@fmcg/orders";
 import { hashPassword } from "../auth/password";
 import { requireStaff } from "../auth/plugin";
-import { ApiError, notFound } from "../lib/errors";
+import { ApiError, badRequest, notFound } from "../lib/errors";
 import { parse } from "../lib/validate";
 
 const phoneTaken = (phone: string) =>
@@ -51,7 +51,7 @@ export const retailerRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app
           `SELECT u.phone_e164 AS phone, u.profile_name, u.last_text, u.reason, u.attempts, u.first_at, u.last_at, r.shop_name
              FROM unknown_senders u
              LEFT JOIN retailers r ON r.tenant_id = u.tenant_id AND r.phone_e164 = u.phone_e164
-            WHERE r.id IS NULL OR NOT r.active
+            WHERE u.dismissed_at IS NULL AND (r.id IS NULL OR NOT r.active)
             ORDER BY u.last_at DESC LIMIT 100`,
         )
       ).rows,
@@ -62,7 +62,7 @@ export const retailerRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app
     const s = requireStaff(req, "contacts.authorise");
     const { phone } = parse(z.object({ phone: z.string().regex(/^\+[1-9]\d{7,14}$/) }), req.params);
     return withTenantTx(s.tenantId, async (tx) => {
-      const r = await tx.query(`DELETE FROM unknown_senders WHERE phone_e164 = $1`, [phone]);
+      const r = await tx.query(`UPDATE unknown_senders SET dismissed_at = now() WHERE phone_e164 = $1 AND dismissed_at IS NULL`, [phone]);
       if (!r.rowCount) throw notFound("Number");
       await writeAudit(tx, { tenant_id: s.tenantId, actor_type: "user", actor_id: s.userId, action: "unknown_sender.dismissed", entity_type: "unknown_sender", entity_id: null, details: { phone } });
       return { ok: true };
@@ -76,12 +76,14 @@ export const retailerRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app
 
   app.post("/v1/retailers", async (req, reply) => {
     const s = requireStaff(req, "contacts.authorise");
-    const body = parse(RetailerInput, req.body);
+    const body = panFromGstin(parse(RetailerInput, req.body)).value;
+    const issues = newShopIssues(body);
+    if (issues.length) throw badRequest("Some shop details are missing.", { fields: issues });
     try {
       const r = await withTenantTx(s.tenantId, async (tx) => {
         const created = await insertRetailer(tx, s.tenantId, body, s.userId);
         // Added from the "tried to order" list: it is handled now.
-        await tx.query(`DELETE FROM unknown_senders WHERE phone_e164 = $1`, [created.phone]);
+        await tx.query(`UPDATE unknown_senders SET dismissed_at = now() WHERE phone_e164 = $1 AND dismissed_at IS NULL`, [created.phone]);
         await writeAudit(tx, {
           tenant_id: s.tenantId,
           actor_type: "user",
@@ -101,6 +103,43 @@ export const retailerRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app
     }
   });
 
+  /** Shops from a CSV. dry_run: true returns the preview (new, changed, errors) without saving. */
+  app.post("/v1/retailers/import", async (req) => {
+    const s = requireStaff(req, "contacts.authorise");
+    const body = parse(
+      z.object({ csv: z.string().min(1, "The file is empty.").max(900_000, "The file is too large (limit about 900 KB)."), dry_run: z.boolean().default(true) }),
+      req.body,
+    );
+    return withTenantTx(s.tenantId, async (tx) => {
+      const res = await importRetailers(tx, s.tenantId, body.csv, { dryRun: body.dry_run, userId: s.userId });
+      if (res.applied) {
+        await writeAudit(tx, {
+          tenant_id: s.tenantId,
+          actor_type: "user",
+          actor_id: s.userId,
+          action: "retailers.imported",
+          entity_type: "retailer",
+          entity_id: null,
+          details: { counts: res.counts },
+        });
+      }
+      return res;
+    });
+  });
+
+  /** Blank shop list with two EXAMPLE rows (skipped on upload). */
+  app.get("/v1/retailers/template.csv", async (req, reply) => {
+    requireStaff(req, "orders.view");
+    reply.header("Content-Type", "text/csv; charset=utf-8").header("Content-Disposition", 'attachment; filename="shops-upload-template.csv"');
+    return "﻿" + retailerTemplateCsv();
+  });
+
+  /** The column guide shown next to the upload. */
+  app.get("/v1/retailers/template-columns", async (req) => {
+    requireStaff(req, "orders.view");
+    return { columns: RETAILER_CSV_SPEC.map((c) => ({ head: c.heads[0], required: c.required, help: c.help, example: c.example })) };
+  });
+
   /** Partial update: send only the fields that change (e.g. { active: false }). */
   app.patch("/v1/retailers/:id", async (req) => {
     const s = requireStaff(req, "contacts.authorise");
@@ -117,9 +156,19 @@ export const retailerRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app
           phone: cur.phone,
           area: cur.area,
           notes: cur.notes,
+          alt_phone: cur.alt_phone,
+          address_line: cur.address_line,
+          pincode: cur.pincode,
+          gstin: cur.gstin,
+          city: cur.city,
+          pan: cur.pan,
           active: cur.active,
           ...patch,
         });
+        // A PAN that disagrees with the GSTIN is refused; an empty one is filled from it.
+        const pan = panFromGstin(next);
+        if (pan.issue) throw badRequest("Request is not valid.", { fields: [pan.issue] });
+        Object.assign(next, pan.value);
         phone = next.phone;
         const changes = diffRetailer(cur, next);
         if (!Object.keys(changes).length) return cur;

@@ -4,6 +4,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { App } from "./App";
 import { ApiError } from "./api";
 import "./styles.css";
+import "./theme";
 import "./screens.css";
 import "./web.css";
 

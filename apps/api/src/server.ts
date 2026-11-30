@@ -15,6 +15,7 @@ import { todayRoutes } from "./routes/today";
 import { retailerRoutes } from "./routes/retailers";
 import { retailerAppRoutes } from "./routes/retailer-app";
 import { adminRoutes } from "./routes/admin";
+import { publicRoutes } from "./routes/public";
 import type { Extractor } from "@fmcg/orders";
 import { ApiError } from "./lib/errors";
 import { registerStaticSites } from "./static-sites";
@@ -120,6 +121,7 @@ export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): 
   app.register(retailerRoutes, { appUrl: deps.config.RETAILER_APP_URL });
   app.register(retailerAppRoutes, { secureCookie: deps.secureCookie ?? true, extract: deps.extract, transcribe: deps.transcribe });
   app.register(adminRoutes, { secureCookie: deps.secureCookie ?? true });
+  app.register(publicRoutes, { contactEmail: deps.config.PUBLIC_CONTACT_EMAIL, contactPhone: deps.config.PUBLIC_CONTACT_PHONE });
 
   app.get("/health", async (_req, reply) => {
     try {

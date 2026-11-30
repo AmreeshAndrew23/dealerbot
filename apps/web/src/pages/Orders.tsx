@@ -116,18 +116,25 @@ export function OrdersPage() {
           {orders.map((o) => (
             <Link key={o.id} to={`/orders/${o.id}`} className={`wb-item${o.id === id ? " active" : ""}`}>
               <div className="wb-item-top">
-                <strong>{o.order_number}</strong>
+                <strong>
+                  {o.order_number} · {o.line_count} item{o.line_count === 1 ? "" : "s"}
+                </strong>
                 <span className="cell-sub" title={fmtFull(o.confirmed_at ?? o.created_at)}>
                   {fmtRelativeDay(o.confirmed_at ?? o.created_at)}
                 </span>
               </div>
-              <div className="wb-item-shop">{o.retailer_name}</div>
               <div className="wb-item-bottom">
-                <StatusBadge s={o.status} />
+                <span className="wb-item-shop">{o.retailer_name}</span>
                 <span className="wb-item-total">
-                  {rupees(o.total)} <span className="cell-sub">· {o.line_count} item{o.line_count === 1 ? "" : "s"}</span>
+                  {rupees(o.total)}
                 </span>
               </div>
+              {/* In "To review" every row would say "To review": the status shows only where it differs. */}
+              {tab !== "review" && (
+                <div className="wb-item-status">
+                  <StatusBadge s={o.status} />
+                </div>
+              )}
             </Link>
           ))}
         </div>

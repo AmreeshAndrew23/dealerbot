@@ -76,8 +76,8 @@ export async function validateOrder(tx: Tx, o: LockedOrder): Promise<Check[]> {
             (l.base_quantity / l.quantity)::numeric(14,4) AS version_multiplier
        FROM order_lines l
        LEFT JOIN skus s ON s.tenant_id = l.tenant_id AND s.id = l.sku_id
-       LEFT JOIN sku_units u ON u.tenant_id = l.tenant_id AND u.sku_id = l.sku_id AND u.unit = l.unit
-       LEFT JOIN prices p ON p.tenant_id = l.tenant_id AND p.sku_id = l.sku_id AND p.price_list = 'STANDARD'
+       LEFT JOIN sku_units u ON u.tenant_id = l.tenant_id AND u.sku_id = l.sku_id AND u.unit = l.unit AND u.deleted_at IS NULL
+       LEFT JOIN prices p ON p.tenant_id = l.tenant_id AND p.sku_id = l.sku_id AND p.price_list = 'STANDARD' AND p.deleted_at IS NULL
       WHERE l.order_version_id = $1 ORDER BY l.line_no`,
     [o.version_id],
   );

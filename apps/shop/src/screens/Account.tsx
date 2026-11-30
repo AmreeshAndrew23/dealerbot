@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type Me } from "../api";
 import { Icon, go, initials } from "../ui";
+import { ThemeSwitch } from "../theme";
 
 const fmtPhone = (p: string) => (p.startsWith("+91") && p.length === 13 ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
 
@@ -74,6 +75,11 @@ export function Account({ me }: { me: Me }) {
       </div>
 
       <div className="account-grid">
+        <section className="panel">
+          <h2 className="panel-title">Colours</h2>
+          <p className="hint">Auto follows your phone. Dark is easier on the eyes at night.</p>
+          <ThemeSwitch />
+        </section>
         <section className="panel">
           <h2 className="panel-title">Help</h2>
           <ul className="help">

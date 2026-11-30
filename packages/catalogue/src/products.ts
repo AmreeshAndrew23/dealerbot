@@ -270,12 +270,12 @@ const PURCHASE_LIST = "PURCHASE"; // our cost; staff only, never quoted
 const SELECT_PRODUCT = `
   SELECT s.id, s.sku_code AS sku, s.name, s.category, s.base_unit, s.mrp, s.active, s.source, s.created_at, s.updated_at,
          COALESCE((SELECT jsonb_object_agg(u.unit, u.base_multiplier) FROM sku_units u
-                    WHERE u.tenant_id = s.tenant_id AND u.sku_id = s.id), '{}'::jsonb) AS pack_units,
-         (SELECT p.rate FROM prices p WHERE p.tenant_id = s.tenant_id AND p.sku_id = s.id AND p.price_list = '${PRICE_LIST}') AS dealer_price,
-         (SELECT p.rate FROM prices p WHERE p.tenant_id = s.tenant_id AND p.sku_id = s.id AND p.price_list = '${PURCHASE_LIST}') AS purchase_rate,
+                    WHERE u.tenant_id = s.tenant_id AND u.sku_id = s.id AND u.deleted_at IS NULL), '{}'::jsonb) AS pack_units,
+         (SELECT p.rate FROM prices p WHERE p.tenant_id = s.tenant_id AND p.sku_id = s.id AND p.price_list = '${PRICE_LIST}' AND p.deleted_at IS NULL) AS dealer_price,
+         (SELECT p.rate FROM prices p WHERE p.tenant_id = s.tenant_id AND p.sku_id = s.id AND p.price_list = '${PURCHASE_LIST}' AND p.deleted_at IS NULL) AS purchase_rate,
          COALESCE((SELECT array_agg(a.alias ORDER BY a.position, a.alias) FROM sku_aliases a
                     WHERE a.tenant_id = s.tenant_id AND a.sku_id = s.id AND a.status = 'approved'), '{}') AS aliases,
-         (SELECT sl.available FROM stock_levels sl WHERE sl.tenant_id = s.tenant_id AND sl.sku_id = s.id) AS stock
+         (SELECT sl.available FROM stock_levels sl WHERE sl.tenant_id = s.tenant_id AND sl.sku_id = s.id AND sl.deleted_at IS NULL) AS stock
     FROM skus s`;
 
 const fromRow = (p: Product): Product => ({
@@ -296,17 +296,18 @@ export async function getProduct(tx: Tx, id: string, forUpdate = false): Promise
 
 /** Replaces the SKU's units, aliases and price with the input (inside the caller's transaction). */
 async function writeChildren(tx: Tx, tenantId: string, skuId: string, p: ProductInput): Promise<void> {
-  await tx.query(`DELETE FROM sku_units WHERE tenant_id = $1 AND sku_id = $2`, [tenantId, skuId]);
+  await tx.query(`UPDATE sku_units SET deleted_at = now() WHERE tenant_id = $1 AND sku_id = $2 AND deleted_at IS NULL`, [tenantId, skuId]);
   const units = Object.entries(p.pack_units);
   await tx.query(
-    `INSERT INTO sku_units (tenant_id, sku_id, unit, base_multiplier) SELECT $1, $2, u, m FROM unnest($3::text[], $4::numeric[]) AS t(u, m)`,
+    `INSERT INTO sku_units (tenant_id, sku_id, unit, base_multiplier) SELECT $1, $2, u, m FROM unnest($3::text[], $4::numeric[]) AS t(u, m)
+     ON CONFLICT (tenant_id, sku_id, unit) DO UPDATE SET base_multiplier = EXCLUDED.base_multiplier, deleted_at = NULL`,
     [tenantId, skuId, units.map(([u]) => u), units.map(([, n]) => n)],
   );
   // The product's alias list replaces its approved aliases. Suggestions learned from chats (and
   // rejected ones) are kept; listing a suggested alias here approves it.
   const seen = new Set<string>();
   const aliases = p.aliases.map((a) => ({ a, n: normaliseText(a) })).filter(({ n }) => n && !seen.has(n) && seen.add(n));
-  await tx.query(`DELETE FROM sku_aliases WHERE tenant_id = $1 AND sku_id = $2 AND status = 'approved' AND NOT (alias_norm = ANY($3))`, [
+  await tx.query(`UPDATE sku_aliases SET status = 'removed' WHERE tenant_id = $1 AND sku_id = $2 AND status = 'approved' AND NOT (alias_norm = ANY($3))`, [
     tenantId,
     skuId,
     aliases.map((x) => x.n),
@@ -320,15 +321,15 @@ async function writeChildren(tx: Tx, tenantId: string, skuId: string, p: Product
   );
   await tx.query(
     `INSERT INTO prices (tenant_id, sku_id, price_list, rate) VALUES ($1,$2,$3,$4)
-     ON CONFLICT (tenant_id, sku_id, price_list) DO UPDATE SET rate = EXCLUDED.rate, updated_at = now() WHERE prices.rate <> EXCLUDED.rate`,
+     ON CONFLICT (tenant_id, sku_id, price_list) DO UPDATE SET rate = EXCLUDED.rate, deleted_at = NULL, updated_at = now() WHERE prices.rate <> EXCLUDED.rate OR prices.deleted_at IS NOT NULL`,
     [tenantId, skuId, PRICE_LIST, p.dealer_price],
   );
   if (p.purchase_rate === null) {
-    await tx.query(`DELETE FROM prices WHERE tenant_id = $1 AND sku_id = $2 AND price_list = $3`, [tenantId, skuId, PURCHASE_LIST]);
+    await tx.query(`UPDATE prices SET deleted_at = now(), updated_at = now() WHERE tenant_id = $1 AND sku_id = $2 AND price_list = $3 AND deleted_at IS NULL`, [tenantId, skuId, PURCHASE_LIST]);
   } else {
     await tx.query(
       `INSERT INTO prices (tenant_id, sku_id, price_list, rate) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (tenant_id, sku_id, price_list) DO UPDATE SET rate = EXCLUDED.rate, updated_at = now() WHERE prices.rate <> EXCLUDED.rate`,
+       ON CONFLICT (tenant_id, sku_id, price_list) DO UPDATE SET rate = EXCLUDED.rate, deleted_at = NULL, updated_at = now() WHERE prices.rate <> EXCLUDED.rate OR prices.deleted_at IS NOT NULL`,
       [tenantId, skuId, PURCHASE_LIST, p.purchase_rate],
     );
   }

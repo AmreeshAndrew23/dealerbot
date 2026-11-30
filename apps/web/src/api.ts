@@ -222,6 +222,12 @@ export interface Retailer {
   phone: string;
   area: string | null;
   notes: string | null;
+  alt_phone: string | null;
+  address_line: string | null;
+  city: string | null;
+  pincode: string | null;
+  gstin: string | null;
+  pan: string | null;
   active: boolean;
   /** Can sign in to the customer app (an access code exists). */
   app_access: boolean;
@@ -238,6 +244,12 @@ export interface RetailerDraft {
   phone: string;
   area: string;
   notes: string;
+  alt_phone: string;
+  address_line: string;
+  city: string;
+  pincode: string;
+  gstin: string;
+  pan: string;
 }
 
 /** A number that messaged but is not a connected retailer. */

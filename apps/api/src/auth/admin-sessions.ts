@@ -50,7 +50,7 @@ export async function loadAdmin(req: FastifyRequest): Promise<AdminSession> {
     await getPool().query<{ id: string; email: string; display_name: string; stage: AdminStage; code_attempts: number; totp_enabled: boolean }>(
       `SELECT a.id, a.email, a.display_name, s.stage, s.code_attempts, (a.totp_secret IS NOT NULL) AS totp_enabled
          FROM platform_admin_sessions s JOIN platform_admins a ON a.id = s.admin_id AND a.active
-        WHERE s.token_hash = $1 AND s.expires_at > now()`,
+        WHERE s.token_hash = $1 AND s.expires_at > now() AND s.revoked_at IS NULL`,
       [tokenHash],
     )
   ).rows[0];
@@ -77,5 +77,5 @@ export async function requireAdmin(req: FastifyRequest): Promise<AdminSession> {
 }
 
 export async function destroyAdminSession(tokenHash: string): Promise<void> {
-  await getPool().query(`DELETE FROM platform_admin_sessions WHERE token_hash = $1`, [tokenHash]);
+  await getPool().query(`UPDATE platform_admin_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`, [tokenHash]);
 }

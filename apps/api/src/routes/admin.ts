@@ -10,14 +10,16 @@ import { verifyPassword } from "../auth/password";
 import { ADMIN_COOKIE, createAdminSession, destroyAdminSession, loadAdmin, requireAdmin, type AdminSession } from "../auth/admin-sessions";
 import { newTotpSecret, otpauthUri, verifyTotp } from "../auth/totp";
 import { newToken, sha256 } from "../auth/sessions";
-import { ApiError, notFound } from "../lib/errors";
+import { ApiError, badRequest, notFound } from "../lib/errors";
+import { panFromGstin } from "@fmcg/orders";
 import { parse } from "../lib/validate";
+import { PROFILE_COLUMNS, ProfileFields, profileSelect, profileUpdate, phone, type Profile } from "./dealer-profile";
 
 const INVITE_TTL_DAYS = 7;
 const DUMMY_HASH = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAA";
 /** Wrong authenticator codes allowed per sign-in before the password must be entered again. */
 const MAX_CODE_ATTEMPTS = 5;
-const TOTP_ISSUER = "Order Assistant admin";
+const TOTP_ISSUER = "OrderLine admin";
 
 /** What the admin app shows next: the authenticator code, setting up the authenticator, or the app. */
 const nextStep = (s: Pick<AdminSession, "stage" | "totpEnabled">) => (s.stage === "full" ? "done" : s.totpEnabled ? "code" : "enrol");
@@ -41,7 +43,7 @@ async function inviteOwner(tx: Tx, adminId: string, tenantId: string, email: str
     [tenantId, email],
   );
   if (owner.rowCount) throw new ApiError(409, "ALREADY_MEMBER", "This person is already an owner of this dealer.");
-  await tx.query(`DELETE FROM invitations WHERE tenant_id = $1 AND lower(email) = lower($2) AND accepted_at IS NULL`, [tenantId, email]);
+  await tx.query(`UPDATE invitations SET revoked_at = now() WHERE tenant_id = $1 AND lower(email) = lower($2) AND accepted_at IS NULL AND revoked_at IS NULL`, [tenantId, email]);
   const token = newToken();
   const inv = (
     await tx.query<{ id: string; expires_at: Date }>(
@@ -59,7 +61,7 @@ async function dealerDetail(id: string) {
   const pool = getPool();
   const t = (
     await pool.query(
-      `SELECT id, name, status, suspended_at, suspended_reason, created_at, updated_at,
+      `SELECT id, name, status, suspended_at, suspended_reason, created_at, updated_at, ${profileSelect("t")},
               (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active) AS retailers,
               (SELECT count(*)::int FROM skus s WHERE s.tenant_id = t.id AND s.active) AS products,
               (SELECT count(*)::int FROM orders o WHERE o.tenant_id = t.id) AS orders,
@@ -92,7 +94,7 @@ async function dealerDetail(id: string) {
   );
   const invites = await pool.query(
     `SELECT id, email, role, expires_at, created_at FROM invitations
-      WHERE tenant_id = $1 AND accepted_at IS NULL AND expires_at > now() ORDER BY created_at DESC`,
+      WHERE tenant_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC`,
     [id],
   );
   return { ...t, weekly_orders: weeks.rows, staff: staff.rows, invitations: invites.rows };
@@ -162,7 +164,7 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
         const n = (
           await tx.query<{ code_attempts: number }>(`UPDATE platform_admin_sessions SET code_attempts = code_attempts + 1 WHERE token_hash = $1 RETURNING code_attempts`, [s.tokenHash])
         ).rows[0]!.code_attempts;
-        if (n >= MAX_CODE_ATTEMPTS) await tx.query(`DELETE FROM platform_admin_sessions WHERE token_hash = $1`, [s.tokenHash]);
+        if (n >= MAX_CODE_ATTEMPTS) await tx.query(`UPDATE platform_admin_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`, [s.tokenHash]);
         await writeAudit(tx, { tenant_id: null, actor_type: "platform_admin", actor_id: s.adminId, action: "admin.2fa_failed", entity_type: "platform_admin", entity_id: s.adminId, details: { attempt: n } });
         return n >= MAX_CODE_ATTEMPTS ? "locked" : "wrong";
       }
@@ -172,7 +174,7 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
                 totp_enabled_at = COALESCE(totp_enabled_at, now()), updated_at = now() WHERE id = $1`,
         [s.adminId, secret, step],
       );
-      await tx.query(`DELETE FROM platform_admin_sessions WHERE token_hash = $1`, [s.tokenHash]);
+      await tx.query(`UPDATE platform_admin_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`, [s.tokenHash]);
       await writeAudit(tx, { tenant_id: null, actor_type: "platform_admin", actor_id: s.adminId, action: enrolling ? "admin.2fa_enabled" : "admin.login", entity_type: "platform_admin", entity_id: s.adminId });
       return "ok";
     });
@@ -198,7 +200,7 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
   app.get("/v1/admin/dealers", async (req) => {
     await requireAdmin(req);
     const r = await getPool().query(
-      `SELECT t.id, t.name, t.status, t.suspended_at, t.created_at,
+      `SELECT t.id, t.name, t.status, t.suspended_at, t.created_at, t.city, t.contact_name, t.contact_phone,
               (SELECT count(*)::int FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS staff,
               (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active) AS retailers,
               (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active AND r.app_code_hash IS NOT NULL) AS app_shops,
@@ -208,7 +210,7 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
                  FROM memberships m JOIN users u ON u.id = m.user_id
                 WHERE m.tenant_id = t.id AND m.active AND m.role = 'OWNER') AS owners,
               (SELECT i.email FROM invitations i
-                WHERE i.tenant_id = t.id AND i.role = 'OWNER' AND i.accepted_at IS NULL AND i.expires_at > now()
+                WHERE i.tenant_id = t.id AND i.role = 'OWNER' AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
                 ORDER BY i.created_at DESC LIMIT 1) AS pending_owner
          FROM tenants t ORDER BY lower(t.name)`,
     );
@@ -223,14 +225,42 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
   /** A new dealer and a one-time invite link for its first owner. */
   app.post("/v1/admin/dealers", async (req, reply) => {
     const s = await requireAdmin(req);
-    const body = parse(z.object({ name: Name, owner_email: Email }), req.body);
+    const body = parse(
+      z.object({
+        name: Name,
+        owner_email: Email,
+        ...ProfileFields,
+        // Needed to reach the dealer and to know where they are: asked for on every new dealer.
+        contact_name: z.string().trim().min(2, "Enter the owner's or contact person's name.").max(100),
+        contact_phone: phone,
+        city: z.string().trim().min(2, "Enter the city or town.").max(80),
+        address_line: z.string().trim().min(5, "Enter the business address.").max(300),
+        pincode: ProfileFields.pincode.refine((v) => v !== null, "Enter the 6-digit PIN code."),
+        gstin: ProfileFields.gstin.refine((v) => v !== null, "Enter the dealer's GSTIN."),
+        lead_id: z.string().uuid().optional(),
+      }),
+      req.body,
+    );
     const out = await withTx(async (tx) => {
       // One lock for all dealer creation, so two admins cannot add the same name at once.
       await tx.query(`SELECT pg_advisory_xact_lock(hashtext('platform.create_dealer'))`);
       const dup = await tx.query(`SELECT 1 FROM tenants WHERE lower(name) = lower($1)`, [body.name]);
       if (dup.rowCount) throw new ApiError(409, "DEALER_EXISTS", "A dealer with this name already exists.");
       const t = (await tx.query<{ id: string; name: string }>(`INSERT INTO tenants (name) VALUES ($1) RETURNING id, name`, [body.name])).rows[0]!;
-      await audit(tx, s.adminId, t.id, "tenant.created", "tenant", t.id, { name: t.name });
+      const profile: Partial<Profile> = {};
+      for (const c of PROFILE_COLUMNS) (profile as Record<string, unknown>)[c] = body[c];
+      // PAN: taken from the GSTIN when left empty; one that disagrees with it is refused.
+      const pan = panFromGstin({ gstin: profile.gstin ?? null, pan: profile.pan ?? null });
+      if (pan.issue) throw badRequest("Request is not valid.", { fields: [pan.issue] });
+      profile.pan = pan.value.pan;
+      profile.contact_email ??= body.owner_email;
+      profile.state ??= "Tamil Nadu";
+      const u = profileUpdate(profile, 2);
+      await tx.query(`UPDATE tenants SET ${u.sets.join(", ")} WHERE id = $1`, [t.id, ...u.values]);
+      await audit(tx, s.adminId, t.id, "tenant.created", "tenant", t.id, { name: t.name, city: body.city });
+      if (body.lead_id) {
+        await tx.query(`UPDATE leads SET status = 'added', tenant_id = $2, updated_at = now() WHERE id = $1`, [body.lead_id, t.id]);
+      }
       const invite = await inviteOwner(tx, s.adminId, t.id, body.owner_email);
       return { dealer: t, invite };
     });
@@ -244,19 +274,33 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
     const { id } = parse(Id, req.params);
     const body = parse(
       z
-        .object({ name: Name.optional(), status: z.enum(["active", "suspended"]).optional(), reason: z.string().trim().max(300).optional() })
-        .refine((b) => b.name !== undefined || b.status !== undefined, "Nothing to change."),
+        .object({ name: Name.optional(), status: z.enum(["active", "suspended"]).optional(), reason: z.string().trim().max(300).optional(), ...ProfileFields })
+        .refine((b) => b.name !== undefined || b.status !== undefined || PROFILE_COLUMNS.some((c) => c in (req.body as object)), "Nothing to change."),
       req.body,
     );
+    // Only the details sent are changed (a missing field is not a cleared one).
+    const sent = new Set(Object.keys((req.body ?? {}) as object));
+    const profile: Partial<Profile> = {};
+    for (const c of PROFILE_COLUMNS) if (sent.has(c)) (profile as Record<string, unknown>)[c] = body[c];
     await withTx(async (tx) => {
-      const cur = (await tx.query<{ name: string; status: string }>(`SELECT name, status FROM tenants WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+      const cur = (await tx.query<{ name: string; status: string; gstin: string | null; pan: string | null }>(`SELECT name, status, gstin, pan FROM tenants WHERE id = $1 FOR UPDATE`, [id])).rows[0];
       if (!cur) throw notFound("Dealer");
+      if (sent.has("gstin") || sent.has("pan")) {
+        const pan = panFromGstin({ gstin: sent.has("gstin") ? (profile.gstin ?? null) : cur.gstin, pan: sent.has("pan") ? (profile.pan ?? null) : cur.pan });
+        if (pan.issue) throw badRequest("Request is not valid.", { fields: [pan.issue] });
+        if (pan.value.pan !== cur.pan) profile.pan = pan.value.pan;
+      }
       if (body.name !== undefined && body.name !== cur.name) {
         await tx.query(`SELECT pg_advisory_xact_lock(hashtext('platform.create_dealer'))`);
         const dup = await tx.query(`SELECT 1 FROM tenants WHERE lower(name) = lower($1) AND id <> $2`, [body.name, id]);
         if (dup.rowCount) throw new ApiError(409, "DEALER_EXISTS", "A dealer with this name already exists.");
         await tx.query(`UPDATE tenants SET name = $2, updated_at = now() WHERE id = $1`, [id, body.name]);
         await audit(tx, s.adminId, id, "tenant.renamed", "tenant", id, { from: cur.name, to: body.name });
+      }
+      const u = profileUpdate(profile, 2);
+      if (u.sets.length) {
+        await tx.query(`UPDATE tenants SET ${u.sets.join(", ")}, updated_at = now() WHERE id = $1`, [id, ...u.values]);
+        await audit(tx, s.adminId, id, "tenant.details_updated", "tenant", id, { fields: u.fields });
       }
       if (body.status === "suspended" && cur.status !== "suspended") {
         await tx.query(`UPDATE tenants SET status = 'suspended', suspended_at = now(), suspended_reason = $2, updated_at = now() WHERE id = $1`, [id, body.reason || null]);
@@ -287,10 +331,33 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
     const s = await requireAdmin(req);
     const { id, inv } = parse(z.object({ id: z.string().uuid(), inv: z.string().uuid() }), req.params);
     await withTx(async (tx) => {
-      const r = await tx.query(`DELETE FROM invitations WHERE id = $1 AND tenant_id = $2 AND accepted_at IS NULL`, [inv, id]);
+      const r = await tx.query(`UPDATE invitations SET revoked_at = now() WHERE id = $1 AND tenant_id = $2 AND accepted_at IS NULL AND revoked_at IS NULL`, [inv, id]);
       if (!r.rowCount) throw notFound("Invitation");
       await audit(tx, s.adminId, id, "invitation.revoked", "invitation", inv, { by_platform_admin: true });
     });
     return { ok: true };
+  });
+  // ---- website sign-ups (leads) -------------------------------------------------------------
+  app.get("/v1/admin/leads", async (req) => {
+    await requireAdmin(req);
+    const r = await getPool().query(
+      `SELECT l.id, l.kind, l.name, l.business, l.phone, l.email, l.city, l.message, l.alt_phone, l.address_line, l.pincode, l.gstin, l.pan, l.status, l.created_at, l.tenant_id, t.name AS dealer_name
+         FROM leads l LEFT JOIN tenants t ON t.id = l.tenant_id
+        ORDER BY (l.status = 'new') DESC, l.created_at DESC LIMIT 500`,
+    );
+    return { leads: r.rows };
+  });
+
+  app.patch("/v1/admin/leads/:id", async (req) => {
+    const s = await requireAdmin(req);
+    const { id } = parse(Id, req.params);
+    const { status } = parse(z.object({ status: z.enum(["new", "contacted", "closed"]) }), req.body);
+    const r = await withTx(async (tx) => {
+      const row = (await tx.query(`UPDATE leads SET status = $2, updated_at = now() WHERE id = $1 RETURNING id, status`, [id, status])).rows[0];
+      if (!row) throw notFound("Sign-up");
+      await writeAudit(tx, { tenant_id: null, actor_type: "platform_admin", actor_id: s.adminId, action: "lead.status_changed", entity_type: "lead", entity_id: id, details: { status } });
+      return row;
+    });
+    return r;
   });
 };

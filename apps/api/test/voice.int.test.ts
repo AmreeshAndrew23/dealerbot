@@ -3,6 +3,7 @@
 // Runs only when TEST_DATABASE_URL points at a database whose name ends in "_test" (it is wiped).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import { SHOP_DETAILS } from "./shop-details";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -61,7 +62,7 @@ describe.skipIf(!enabled)("Voice orders (integration)", () => {
     const u = (await q(`INSERT INTO users (auth_subject, email, display_name, password_hash) VALUES ('local:o@alpha.test','o@alpha.test','O',$1) RETURNING id`, [await hashPassword(PW)]))[0].id;
     await q(`INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [c.tenant, u]);
     const owner = cookieOf(await app.inject({ method: "POST", url: "/v1/auth/login", payload: { email: "o@alpha.test", password: PW } }), "fmcg_session");
-    const shop = (await app.inject({ method: "POST", url: "/v1/retailers", headers: { cookie: owner }, payload: { shop_name: "Kumar Stores", phone: "9876543210" } })).json().id;
+    const shop = (await app.inject({ method: "POST", url: "/v1/retailers", headers: { cookie: owner }, payload: { ...SHOP_DETAILS, shop_name: "Kumar Stores", phone: "9876543210" } })).json().id;
     const code = (await app.inject({ method: "POST", url: `/v1/retailers/${shop}/app-code`, headers: { cookie: owner } })).json().code;
     c.shop = cookieOf(await app.inject({ method: "POST", url: "/v1/app/login", payload: { phone: "9876543210", code } }), "fmcg_retailer");
   });

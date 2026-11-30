@@ -26,10 +26,10 @@ export function LoginPage() {
     <div className="auth">
       <form className="card" onSubmit={submit}>
         <span className="brand-mark" style={{ width: 36, height: 36, borderRadius: 9, display: "grid", placeItems: "center" }}>
-          <Icon name="logo" />
+          <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <h1>Sign in</h1>
-        <p className="sub">Order Assistant for distributor staff</p>
+        <p className="sub">OrderLine for distributor staff</p>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

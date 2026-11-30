@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { base32Decode, hotp, stepAt } from "../src/auth/totp";
+import { SHOP_DETAILS } from "./shop-details";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -114,12 +115,40 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
   });
 
   it("adds a dealer; the owner accepts the invite link and runs it; a staff user cannot see it", async () => {
-    const res = await req("POST", "/v1/admin/dealers", admin, { name: "  Sri Murugan Agencies ", owner_email: "owner@murugan.test" });
+    // Business details are needed now: just an email is refused.
+    const bare = await req("POST", "/v1/admin/dealers", admin, { name: "Bare Dealer", owner_email: "b@b.test" });
+    expect(bare.statusCode).toBe(400);
+    const res = await req("POST", "/v1/admin/dealers", admin, {
+      name: "  Sri Murugan Agencies ",
+      owner_email: "owner@murugan.test",
+      contact_name: "Murugan",
+      contact_phone: "98765 43210",
+      city: "Chennai",
+      address_line: "12, Anna Salai",
+      gstin: "33abcde1234f1z5",
+      pincode: "600 040",
+      brands: "Britannia, Parle",
+      shop_count: 120,
+    });
     expect(res.statusCode).toBe(201);
     const { dealer, invite } = res.json();
     expect(dealer.name).toBe("Sri Murugan Agencies");
     expect(invite).toMatchObject({ email: "owner@murugan.test", role: "OWNER" });
-    expect((await req("POST", "/v1/admin/dealers", admin, { name: "sri murugan agencies", owner_email: "x@y.test" })).statusCode).toBe(409);
+    expect((await req("POST", "/v1/admin/dealers", admin, { name: "sri murugan agencies", owner_email: "x@y.test", contact_name: "Xavier", contact_phone: "9000000001", city: "Salem", address_line: "1, Main Road", pincode: "636001", gstin: "33PQRST5678K1Z2" })).statusCode).toBe(409);
+    // Saved, normalised: phone in +91 form, GSTIN upper case, PIN without spaces, contact email = owner email, state defaults to Tamil Nadu.
+    expect((await req("GET", `/v1/admin/dealers/${dealer.id}`, admin)).json()).toMatchObject({
+      contact_name: "Murugan",
+      contact_phone: "+919876543210",
+      contact_email: "owner@murugan.test",
+      city: "Chennai",
+      state: "Tamil Nadu",
+      gstin: "33ABCDE1234F1Z5",
+      pan: "ABCDE1234F", // taken from the GSTIN
+      pincode: "600040",
+      brands: "Britannia, Parle",
+      shop_count: 120,
+      district: null,
+    });
 
     const list = (await req("GET", "/v1/admin/dealers", admin)).json().dealers;
     // A new dealer: no shops, no orders yet (the overview shows it as "Owner invited, not joined yet").
@@ -158,7 +187,7 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
     // The owner is signed in, and a shop of this dealer is signed in to the customer app.
     const staff = cookie(await app.inject({ method: "POST", url: "/v1/auth/login", payload: { email: "owner@murugan.test", password: PW } }), "fmcg_session");
     expect((await req("GET", "/v1/auth/me", staff)).statusCode).toBe(200);
-    const created = await req("POST", "/v1/retailers", staff, { shop_name: "Kumar Stores", phone: "9876543210" });
+    const created = await req("POST", "/v1/retailers", staff, { ...SHOP_DETAILS, shop_name: "Kumar Stores", phone: "9876543210" });
     expect(created.statusCode).toBe(201);
     const code = (await req("POST", `/v1/retailers/${created.json().id}/app-code`, staff)).json().code as string;
     const shopLogin = await app.inject({ method: "POST", url: "/v1/app/login", payload: { phone: "9876543210", code } });
@@ -196,6 +225,58 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
     expect((await req("DELETE", `/v1/admin/dealers/${d.id}/invitations/${inv2.json().id}`, admin)).statusCode).toBe(200);
     detail = (await req("GET", `/v1/admin/dealers/${d.id}`, admin)).json();
     expect(detail.invitations).toEqual([]);
+  });
+
+  it("editing business details changes only the fields sent, and checks them", async () => {
+    const d = (await req("GET", "/v1/admin/dealers", admin)).json().dealers.find((x: any) => x.contact_name === "Murugan");
+    const bad = await req("PATCH", `/v1/admin/dealers/${d.id}`, admin, { gstin: "12345" });
+    expect(bad.statusCode).toBe(400);
+    const ok = await req("PATCH", `/v1/admin/dealers/${d.id}`, admin, { district: "Chennai", billing_software: "Tally", brands: "" });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ district: "Chennai", billing_software: "Tally", brands: null, city: "Chennai", gstin: "33ABCDE1234F1Z5", shop_count: 120 });
+    const audit = await q(`SELECT details_json AS d FROM audit_events WHERE action = 'tenant.details_updated' AND tenant_id = $1`, [d.id]);
+    expect(audit[0].d.fields.sort()).toEqual(["billing_software", "brands", "district"]);
+  });
+
+  it("website sign-ups: anyone can send one, only admins see them, and one becomes a dealer", async () => {
+    const send = (payload: object) => app.inject({ method: "POST", url: "/v1/public/leads", payload });
+    expect((await send({ kind: "dealer", name: "Kannan", phone: "abc" })).statusCode).toBe(400);
+    // Business, address, city and PIN are needed, and a dealer's GSTIN; a PAN must match the GSTIN.
+    expect((await send({ kind: "dealer", name: "Kannan", business: "Kannan Traders", phone: "90030 10007", city: "Salem" })).statusCode).toBe(400);
+    const k = { kind: "dealer", name: "Kannan", business: "Kannan Traders", phone: "90030 10007", city: "Salem", address_line: "4, Market Road", pincode: "636 001" };
+    expect((await send(k)).statusCode).toBe(400);
+    expect((await send({ ...k, gstin: "33ABCDE1234F1Z5", pan: "ZZZZZ9999Z" })).json().error.details.fields[0].path).toBe("pan");
+    expect((await send({ ...k, gstin: "33abcde1234f1z5", pan: "abcde1234f", message: "HUL, 80 shops" })).statusCode).toBe(201);
+    expect((await send({ kind: "dealer", name: "K2", business: "K2", phone: "90030 10008", city: "Salem", address_line: "1, Main Road", pincode: "636001", gstin: "33ABCDE1234F1Z5", pan: "1234" })).statusCode).toBe(400);
+    // A bot fills the hidden field: accepted, nothing stored.
+    expect((await send({ kind: "shop", name: "Bot", phone: "9000000002", website: "http://spam" })).statusCode).toBe(201);
+    expect((await app.inject({ method: "GET", url: "/v1/public/info" })).json()).toMatchObject({ name: "OrderLine" });
+
+    expect((await req("GET", "/v1/admin/leads", staffOfOther)).statusCode).toBe(401);
+    const leads = (await req("GET", "/v1/admin/leads", admin)).json().leads;
+    expect(leads).toHaveLength(1);
+    expect(leads[0]).toMatchObject({ kind: "dealer", name: "Kannan", phone: "+919003010007", status: "new", address_line: "4, Market Road", pincode: "636001", gstin: "33ABCDE1234F1Z5", pan: "ABCDE1234F" });
+
+    expect((await req("PATCH", `/v1/admin/leads/${leads[0].id}`, admin, { status: "contacted" })).json().status).toBe("contacted");
+    const made = await req("POST", "/v1/admin/dealers", admin, {
+      name: "Kannan Traders",
+      owner_email: "kannan@traders.test",
+      contact_name: "Kannan",
+      contact_phone: "+919003010007",
+      city: "Salem",
+      address_line: "4, Market Road",
+      pincode: "636001",
+      gstin: "33ABCDE1234F1Z5",
+      lead_id: leads[0].id,
+    });
+    expect(made.statusCode).toBe(201);
+    const after = (await req("GET", "/v1/admin/leads", admin)).json().leads[0];
+    expect(after).toMatchObject({ status: "added", tenant_id: made.json().dealer.id, dealer_name: "Kannan Traders" });
+  });
+
+  it("no hard deletes: the app's database role may not delete from any table", async () => {
+    const rows = await q(`SELECT c.relname AS tablename FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('fmcg_app', c.oid, 'DELETE')`);
+    expect(rows.map((r: any) => r.tablename)).toEqual([]);
   });
 
   it("sign out ends the admin session", async () => {

@@ -90,7 +90,7 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
 
   if (wide) {
     return (
-      <div className="prices-wide">
+      <div className={`prices-wide${priced.length ? "" : " no-cart"}`}>
         <div className="scroll prices-main">
           <div className="toolbar">{toolbar}</div>
           <p className="hint list-note">Your rates, before any scheme. The dealer confirms the final bill.</p>
@@ -139,9 +139,11 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
             </div>
           )}
         </div>
-        <aside className="cart-panel" aria-labelledby="cart-title">
-          <CartContents dealer={dealer} priced={priced} total={total} />
-        </aside>
+        {priced.length > 0 && (
+          <aside className="cart-panel" aria-labelledby="cart-title">
+            <CartContents dealer={dealer} priced={priced} total={total} />
+          </aside>
+        )}
       </div>
     );
   }
@@ -186,13 +188,16 @@ function ProductRow({ item, qty, onChange }: { item: CatalogueItem; qty: (unit: 
   return (
     <li className={`product${item.in_stock ? "" : " out"}${n > 0 || others.length ? " has" : ""}`}>
       <div className="product-top">
-        <strong>{item.name}</strong>
-        <span className="muted nowrap">MRP {rupees(item.mrp)}</span>
+        <strong className="p-name">{item.name}</strong>
+        {item.in_stock && <strong className="p-price">{rupees(pack.price)}</strong>}
       </div>
-      <span className="muted">
-        You pay {rupees(item.rate)}/{unit(item.base_unit)}
-        {m !== null && <span className="margin"> · {m}% margin</span>}
-      </span>
+      <div className="product-sub">
+        <span>
+          {rupees(item.rate)}/{unit(item.base_unit)} · MRP {rupees(item.mrp)}
+          {m !== null && <span className="margin"> · {m}%</span>}
+        </span>
+        {item.in_stock && <span className="nowrap">{u !== item.base_unit ? `per ${unit(u)} of ${pack.per}` : `per ${unit(u)}`}</span>}
+      </div>
       {item.in_stock ? (
         <>
           <div className="product-ctl">
@@ -215,12 +220,13 @@ function ProductRow({ item, qty, onChange }: { item: CatalogueItem; qty: (unit: 
               </button>
             )}
           </div>
-          <span className="pack-line muted">
-            {u !== item.base_unit ? `${unitTitle(u)} of ${pack.per} = ` : ""}
-            <strong>{rupees(pack.price)}</strong>
-            {n > 1 ? ` · ${n} × = ${rupees((Math.round(Number(pack.price) * 100) * n) / 100)}` : ""}
-            {others.length > 0 ? ` · also ${others.map((p) => `${qty(p.unit)} ${unit(p.unit)}`).join(", ")}` : ""}
-          </span>
+          {(n > 1 || others.length > 0) && (
+            <span className="pack-line">
+              {n > 1 ? `${n} ${unit(u)} = ${rupees((Math.round(Number(pack.price) * 100) * n) / 100)}` : ""}
+              {n > 1 && others.length > 0 ? " · " : ""}
+              {others.length > 0 ? `also ${others.map((p) => `${qty(p.unit)} ${unit(p.unit)}`).join(", ")}` : ""}
+            </span>
+          )}
         </>
       ) : (
         <p className="hint">

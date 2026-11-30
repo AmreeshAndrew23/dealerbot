@@ -47,10 +47,34 @@ export interface MeResp {
   step: "enrol" | "code" | "done";
 }
 
+/** A dealer's business details, recorded by the App admin. */
+export interface Profile {
+  legal_name: string | null;
+  pan: string | null;
+  alt_phone: string | null;
+  gstin: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  address_line: string | null;
+  city: string | null;
+  district: string | null;
+  state: string | null;
+  pincode: string | null;
+  brands: string | null;
+  areas_served: string | null;
+  shop_count: number | null;
+  billing_software: string | null;
+  admin_notes: string | null;
+}
+
 export interface DealerRow {
   id: string;
   name: string;
   status: DealerStatus;
+  city: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
   suspended_at: string | null;
   created_at: string;
   staff: number;
@@ -75,13 +99,14 @@ export interface Invite {
   accept_path?: string;
 }
 
-export interface DealerDetail {
+export interface DealerDetail extends Profile {
   id: string;
   name: string;
   status: DealerStatus;
   suspended_at: string | null;
   suspended_reason: string | null;
   created_at: string;
+  updated_at: string;
   retailers: number;
   products: number;
   orders: number;

@@ -73,46 +73,35 @@ export function Overview({ me }: { me: Me }) {
   const waiting = me.dealers.reduce((n, d) => n + d.waiting_orders, 0);
   return (
     <div className="scroll page">
-      <div className="page-head">
-        <div>
-          <h1>Overview</h1>
-          <p className="muted">{me.dealers[0]!.shop_name}</p>
-        </div>
-        <button className="btn primary" onClick={() => go("/add")}>
-          <Icon name="plus" size={18} /> Add a dealer
+      <div className="hello">
+        <h1>Vanakkam, {me.dealers[0]!.shop_name}</h1>
+        <p className="muted">
+          {me.dealers.length} dealer{me.dealers.length === 1 ? "" : "s"} on this phone
+        </p>
+      </div>
+
+      <div className="stats two">
+        <button className={`stat clickable${waiting ? " hot" : ""}`} onClick={() => go("/orders")}>
+          <span className="stat-n">{waiting}</span>
+          <span className="stat-l">order{waiting === 1 ? "" : "s"} waiting for the dealer</span>
+        </button>
+        <button className="stat clickable" disabled={!unread} onClick={() => go(`/d/${me.dealers.find((d) => d.unread)?.id}/chat`)}>
+          <span className="stat-n">{unread}</span>
+          <span className="stat-l">unread message{unread === 1 ? "" : "s"}</span>
         </button>
       </div>
 
       {install && (
-        <div className="panel install">
-          <span className="avatar" aria-hidden="true">
-            <Icon name="store" />
+        <div className="install">
+          <Icon name="store" />
+          <span>
+            <strong>Install the app</strong> <span className="muted">· opens full screen in one tap</span>
           </span>
-          <p>
-            <strong>Add Order to your home screen</strong>
-            <br />
-            <span className="muted">Opens like an app, full screen, in one tap.</span>
-          </p>
-          <button className="btn primary" onClick={() => void install()}>
+          <button className="btn small primary" onClick={() => void install()}>
             Install
           </button>
         </div>
       )}
-
-      <div className="stats">
-        <div className="stat">
-          <span className="stat-n">{me.dealers.length}</span>
-          <span className="muted">dealer{me.dealers.length === 1 ? "" : "s"}</span>
-        </div>
-        <button className="stat clickable" disabled={!unread} onClick={() => go(`/d/${me.dealers.find((d) => d.unread)?.id}/chat`)}>
-          <span className="stat-n">{unread}</span>
-          <span className="muted">unread message{unread === 1 ? "" : "s"}</span>
-        </button>
-        <button className="stat clickable" onClick={() => go("/orders")}>
-          <span className="stat-n">{waiting}</span>
-          <span className="muted">order{waiting === 1 ? "" : "s"} waiting for a dealer</span>
-        </button>
-      </div>
 
       <h2 className="section-title">Your dealers</h2>
       <ul className="dealer-cards">
@@ -150,20 +139,28 @@ export function Overview({ me }: { me: Me }) {
               </span>
             )}
             <div className="card-actions">
-              <button className="btn small" onClick={() => go(`/d/${d.id}/chat`)}>
-                <Icon name="chat" size={16} /> Chat
+              <button onClick={() => go(`/d/${d.id}/chat`)}>
+                <Icon name="chat" size={18} /> Chat
               </button>
-              <button className="btn small" onClick={() => go(`/d/${d.id}/prices`)}>
-                <Icon name="list" size={16} /> Price list
+              <button onClick={() => go(`/d/${d.id}/prices`)}>
+                <Icon name="list" size={18} /> Prices
               </button>
-              <button className="btn small" onClick={() => go(`/d/${d.id}/orders`)}>
-                <Icon name="orders" size={16} /> Orders
+              <button onClick={() => go(`/d/${d.id}/orders`)}>
+                <Icon name="orders" size={18} /> Orders
               </button>
             </div>
           </li>
         ))}
+        <li>
+          <button className="dealer-add" onClick={() => go("/add")}>
+            <Icon name="plus" size={20} />
+            <span>
+              <strong>Add another dealer</strong>
+              <span className="muted">Ask them for an access code for this phone number.</span>
+            </span>
+          </button>
+        </li>
       </ul>
-      <p className="hint">Buy from another distributor too? Ask them for an access code for this phone number and add them here.</p>
 
       <div className="section-row">
         <h2 className="section-title">Recent orders</h2>

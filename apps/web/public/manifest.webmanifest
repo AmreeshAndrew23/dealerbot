@@ -1,6 +1,6 @@
 {
-  "name": "Order Assistant",
-  "short_name": "Orders",
+  "name": "OrderLine",
+  "short_name": "OrderLine",
   "description": "WhatsApp orders, conversations and approvals for distributor staff",
   "start_url": "/conversations",
   "scope": "/",

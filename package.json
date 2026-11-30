@@ -16,6 +16,7 @@
     "chat": "pnpm --filter @fmcg/api chat",
     "wa:test": "pnpm --filter @fmcg/wa-test start",
     "catalogue:import": "pnpm --filter @fmcg/api catalogue:import",
+    "retailers:import": "pnpm --filter @fmcg/api retailers:import",
     "user:create": "pnpm --filter @fmcg/api user:create",
     "admin:create": "pnpm --filter @fmcg/api admin:create",
     "dev:admin": "pnpm --filter @fmcg/admin dev",

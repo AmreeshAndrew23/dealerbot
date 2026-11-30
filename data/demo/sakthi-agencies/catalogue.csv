@@ -1,0 +1,13 @@
+sku_code,name,category,base_unit,pack_units,mrp_per_pcs,dealer_price_per_pcs,aliases
+SA-PG-5,Parle-G Rs5,Biscuits,PCS,PCS=1;BOX=24;CASE=144,5.00,4.30,parle g;parleg;parle g 5;பார்லே ஜி
+SA-PG-10,Parle-G Rs10,Biscuits,PCS,PCS=1;BOX=12;CASE=96,10.00,8.60,parle g 10;parleg big;பார்லே ஜி பத்து
+SA-HS-10,Hide & Seek Rs10,Biscuits,PCS,PCS=1;BOX=12;CASE=144,10.00,8.60,hide and seek;hide seek;hideseek;ஹைட் அண்ட் சீக்
+SA-HS-30,Hide & Seek Rs30,Biscuits,PCS,PCS=1;BOX=12;CASE=72,30.00,25.80,hide and seek 30;hide seek big
+SA-KJ-10,Krackjack Rs10,Biscuits,PCS,PCS=1;BOX=12;CASE=144,10.00,8.60,krackjack;crackjack;krack jack;கிராக்ஜாக்
+SA-MON-10,Monaco Rs10,Biscuits,PCS,PCS=1;BOX=12;CASE=144,10.00,8.60,monaco;monacco;மொனாக்கோ
+SA-2020-10,20-20 Cookies Rs10,Biscuits,PCS,PCS=1;BOX=12;CASE=144,10.00,8.60,20 20;twenty twenty;2020 cookies;ட்வென்டி ட்வென்டி
+SA-MIL-30,Milano Choco Chip Rs30,Biscuits,PCS,PCS=1;BOX=12;CASE=72,30.00,25.80,milano;milano choco
+SA-MEL-1,Melody Rs1,Confectionery,PCS,PCS=1;JAR=100;CASE=1200,1.00,0.80,melody;melody toffee;மெலடி
+SA-KMB-1,Kaccha Mango Bite Rs1,Confectionery,PCS,PCS=1;JAR=100;CASE=1200,1.00,0.80,mango bite;kaccha mango;மேங்கோ பைட்
+SA-POP-5,Poppins Rs5,Confectionery,PCS,PCS=1;BOX=24;CASE=480,5.00,4.20,poppins;popins;பாப்பின்ஸ்
+SA-RUSK-200,Parle Rusk 200g,Rusk,PCS,PCS=1;CASE=40,35.00,30.10,rusk;parle rusk;ரஸ்க்

@@ -13,6 +13,8 @@ const REVIEWED = new Set([
   "apps/api/src/cli/tenant.ts: name ? \"WHERE name = $1\" : \"\"",
   "apps/wa-test/src/tenant.ts: name ? \"WHERE name = $1\" : \"\"",
   "apps/api/src/routes/retailer-app.ts: CHAT_ITEMS",
+  "apps/api/src/routes/admin.ts: profileSelect(\"t\")", // fixed list of dealer-detail column names
+  "apps/api/src/routes/admin.ts: u.sets.join(\", \")", // "column = $n" pairs from that fixed list; values go in as parameters
   "packages/catalogue/src/products.ts: PRICE_LIST",
   "packages/catalogue/src/products.ts: PURCHASE_LIST",
   "packages/catalogue/src/products.ts: SELECT_PRODUCT",

@@ -1,5 +1,6 @@
 /* Staff dashboard. Look A "Kirana green" (24 Nov 2026), same tokens as the customer app and App admin. */
 :root {
+  color-scheme: light;
   --bg: #f4f3ee;
   --surface: #ffffff;
   --surface-2: #f8f7f2;
@@ -32,7 +33,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0f1412;
     --surface: #171e1b;
     --surface-2: #1c2521;
@@ -54,7 +55,32 @@
     --bad-soft: #3a1d1a;
     --bubble-in: #1c2521;
     --bubble-out: #1b3d30;
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1412;
+  --surface: #171e1b;
+  --surface-2: #1c2521;
+  --ink: #e5ebe7;
+  --muted: #a0aca5;
+  --faint: #7c8982;
+  --line: #2a3530;
+  --brand: #145c45;
+  --accent: #5cc39b;
+  --accent-soft: #173027;
+  --hl: #f0b63a;
+  --hl-ink: #1f1a08;
+  --hl-soft: #33290f;
+  --ok: #74c487;
+  --ok-soft: #173123;
+  --warn: #e8b25a;
+  --warn-soft: #33270f;
+  --bad: #ef8f84;
+  --bad-soft: #3a1d1a;
+  --bubble-in: #1c2521;
+  --bubble-out: #1b3d30;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -240,7 +266,7 @@ a { color: var(--accent); }
     text-decoration: none; font-size: 11.5px; font-weight: 600;
   }
   .tabbar a.active { color: var(--brand); }
-  @media (prefers-color-scheme: dark) { .tabbar a.active { color: var(--accent); } }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tabbar a.active { color: var(--accent); } } :root[data-theme="dark"] .tabbar a.active { color: var(--accent); }
   .shell.in-thread .tabbar { display: none; }
 
   /* Touch targets >= 44px; 16px inputs stop iOS from zooming on focus. */
@@ -516,3 +542,89 @@ kbd { display: inline-block; min-width: 18px; padding: 0 5px; border: 1px solid 
 /* Retailers */
 .sort .select { min-width: 190px; }
 .quiet { color: var(--warn); font-weight: 600; }
+
+/* Light / dark switch */
+.theme-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
+.theme-switch button { border: 0; background: none; padding: 4px 11px; border-radius: 999px; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.theme-switch button[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
+
+.theme-switch.on-brand { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); justify-self: start; }
+.theme-switch.on-brand button { color: #dcefe6; }
+.theme-switch.on-brand button[aria-checked="true"] { background: #fff; color: #0f6b4f; }
+.theme-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; margin-bottom: 12px; }
+
+/* ======================================================================================
+   Polish (26 Nov 2026): neutral sidebar, green only for "act" and "you are here", quiet row
+   actions, aligned numbers. Everything below overrides the rules above.
+   ====================================================================================== */
+body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { letter-spacing: -0.01em; }
+:root { --radius: 12px; }
+
+/* sidebar */
+.sidebar { background: var(--surface); color: var(--ink); border-right: 1px solid var(--line); padding: 16px 12px; }
+.brand { color: var(--ink); padding: 4px 8px 18px; }
+.brand-mark { background: var(--brand); color: var(--brand-ink); }
+.tenant-name { color: var(--muted); }
+.nav { gap: 2px; }
+.nav a, .nav span.disabled { color: var(--muted); font-weight: 550; padding: 9px 10px; }
+.nav a:hover { background: var(--surface-2); color: var(--ink); }
+.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.nav span.disabled { color: var(--faint); }
+.nav .soon { border-color: var(--line); color: var(--faint); }
+.sidebar-foot { border-top: 1px solid var(--line); padding: 12px 8px 2px; gap: 10px; }
+.sidebar-foot .who { color: var(--ink); }
+.sidebar-foot .role { color: var(--muted); }
+.sidebar-foot select { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }
+.sidebar-foot select option { color: inherit; }
+.sidebar .linkbtn { color: var(--muted); text-decoration: none; font-weight: 600; }
+.sidebar .linkbtn:hover { color: var(--bad); }
+.sidebar .theme-switch { justify-self: start; }
+
+/* pages */
+.page { padding: 28px 32px 40px; max-width: 1180px; }
+.page h1 { font-size: 22px; }
+.page .sub { font-size: 14px; }
+.btn { border-radius: 9px; min-height: 36px; }
+.btn.small { min-height: 30px; border-radius: 8px; }
+
+/* tables: lighter rows, quiet actions until hovered */
+.table th { font-size: 11.5px; letter-spacing: .05em; background: var(--surface-2); }
+.table tr:first-child th:first-child { border-top-left-radius: var(--radius); }
+.table tr:first-child th:last-child { border-top-right-radius: var(--radius); }
+.table td { padding: 12px; }
+.table tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.row-actions .btn.small { background: transparent; border-color: transparent; color: var(--muted); }
+.row-actions .btn.small:hover:not(:disabled) { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
+.row-actions .btn.small.primary { color: var(--accent); }
+.row-actions .btn.small.danger { color: var(--muted); }
+.row-actions .btn.small.danger:hover:not(:disabled) { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+.pack-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.pack-chip { display: inline-flex; gap: 4px; align-items: baseline; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.pack-chip b { color: var(--ink); font-weight: 650; }
+
+/* segmented filters and inputs */
+.seg { border-radius: 9px; padding: 2px; gap: 2px; background: var(--surface-2); }
+.seg button { border-radius: 7px; background: transparent; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.input, .select, .textarea { border-radius: 9px; }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* lists */
+.conv-item { padding: 12px 14px; }
+.avatar { background: var(--accent-soft); color: var(--accent); }
+
+.today .page-head { margin-bottom: 18px; }
+.today .page-head .sub { margin: 2px 0 0; }
+
+/* Flow fixes (26 Nov 2026): two-line list rows, shop name first */
+.wb-item { gap: 3px; padding: 12px 16px; }
+.wb-item-top strong { font-size: 12.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+.wb-item-shop { font-size: 14.5px; font-weight: 650; color: var(--ink); min-width: 0; }
+.wb-item-status { margin-top: 2px; }
+.conv-meta .badge:empty { display: none; }
+
+/* App mark (27 Nov 2026): the OrderLine icon replaces the shop symbol wherever the logo shows. */
+.mark-img { width: 100%; height: 100%; display: block; border-radius: inherit; }
+:is(.logo, .brand-mark, .site-mark, .admin-mark):has(> .mark-img) { background: none !important; box-shadow: none !important; padding: 0; overflow: hidden; }
+.admin-mark { width: 28px; height: 28px; border-radius: 8px; flex: none; }

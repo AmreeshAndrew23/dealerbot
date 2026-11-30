@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import type { Extractor } from "@fmcg/orders";
+import { SHOP_DETAILS } from "./shop-details";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -61,8 +62,8 @@ describe.skipIf(!enabled)("Customer app (integration)", () => {
     await db.withTx((tx) => cat.insertProduct(tx, c.tenant!, cat.ProductInput.parse({ sku: "GD-10", name: "Good Day", pack_units: { BOX: 12, CASE: 144 }, mrp: 10, dealer_price: "8.60" })));
     c.owner = await staff("owner@alpha.test", c.tenant!, "OWNER");
     c.viewer = await staff("viewer@alpha.test", c.tenant!, "VIEWER");
-    c.shopA = (await post(c.owner!, "/v1/retailers", { shop_name: "Thangamani Stores", phone: "+1 925 699 0000", contact_name: "Thangamani" })).json().id;
-    c.shopB = (await post(c.owner!, "/v1/retailers", { shop_name: "Surya Stores", phone: "98765 43210" })).json().id;
+    c.shopA = (await post(c.owner!, "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Thangamani Stores", phone: "+1 925 699 0000", contact_name: "Thangamani" })).json().id;
+    c.shopB = (await post(c.owner!, "/v1/retailers", { ...SHOP_DETAILS, shop_name: "Surya Stores", phone: "98765 43210" })).json().id;
   });
 
   afterAll(async () => {

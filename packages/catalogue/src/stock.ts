@@ -26,7 +26,7 @@ export async function changeStock(
   actor: Actor,
 ): Promise<number | null> {
   if (!(await skuRow(tx, tenantId, skuId))) throw new Error("Unknown product");
-  const cur = (await tx.query<{ available: string }>(`SELECT available FROM stock_levels WHERE tenant_id = $1 AND sku_id = $2 FOR UPDATE`, [tenantId, skuId])).rows[0];
+  const cur = (await tx.query<{ available: string }>(`SELECT available FROM stock_levels WHERE tenant_id = $1 AND sku_id = $2 AND deleted_at IS NULL FOR UPDATE`, [tenantId, skuId])).rows[0];
   const log = (kind: string, quantity: number, balance: number | null) =>
     tx.query(
       `INSERT INTO stock_movements (tenant_id, sku_id, kind, quantity, balance_after, note, actor_type, actor_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
@@ -34,7 +34,7 @@ export async function changeStock(
     );
   if (change.mode === "untrack") {
     if (!cur) return null;
-    await tx.query(`DELETE FROM stock_levels WHERE tenant_id = $1 AND sku_id = $2`, [tenantId, skuId]);
+    await tx.query(`UPDATE stock_levels SET deleted_at = now(), updated_at = now() WHERE tenant_id = $1 AND sku_id = $2 AND deleted_at IS NULL`, [tenantId, skuId]);
     await log("UNTRACK", 0, null);
     return null;
   }
@@ -43,7 +43,7 @@ export async function changeStock(
   const next = change.mode === "set" ? q : Number(cur?.available ?? 0) + q;
   await tx.query(
     `INSERT INTO stock_levels (tenant_id, sku_id, available) VALUES ($1,$2,$3)
-     ON CONFLICT (tenant_id, sku_id) DO UPDATE SET available = EXCLUDED.available, updated_at = now()`,
+     ON CONFLICT (tenant_id, sku_id) DO UPDATE SET available = EXCLUDED.available, deleted_at = NULL, updated_at = now()`,
     [tenantId, skuId, next],
   );
   await log(change.mode === "set" ? "SET" : "RECEIVE", q, next);
@@ -62,7 +62,7 @@ export async function reserveStock(tx: Tx, tenantId: string, orderId: string, ne
   }
   const ids = [...bySku.keys()].sort();
   const levels = await tx.query<{ sku_id: string; available: string }>(
-    `SELECT sku_id, available FROM stock_levels WHERE tenant_id = $1 AND sku_id = ANY($2) ORDER BY sku_id FOR UPDATE`,
+    `SELECT sku_id, available FROM stock_levels WHERE tenant_id = $1 AND sku_id = ANY($2) AND deleted_at IS NULL ORDER BY sku_id FOR UPDATE`,
     [tenantId, ids],
   );
   const short: StockShortError["short"] = [];
@@ -91,7 +91,7 @@ export async function releaseStock(tx: Tx, tenantId: string, orderId: string, ac
   );
   for (const t of taken.rows) {
     const lvl = await tx.query<{ available: string }>(
-      `UPDATE stock_levels SET available = available + $3, updated_at = now() WHERE tenant_id = $1 AND sku_id = $2 RETURNING available`,
+      `UPDATE stock_levels SET available = available + $3, updated_at = now() WHERE tenant_id = $1 AND sku_id = $2 AND deleted_at IS NULL RETURNING available`,
       [tenantId, t.sku_id, t.qty],
     );
     // If staff stopped tracking the product meanwhile, there is nothing to give back to.

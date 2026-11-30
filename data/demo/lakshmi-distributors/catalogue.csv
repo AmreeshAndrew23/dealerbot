@@ -1,0 +1,14 @@
+sku_code,name,category,base_unit,pack_units,mrp_per_pcs,dealer_price_per_pcs,aliases
+LD-SURF-1K,Surf Excel Easy Wash 1kg,Detergent,PCS,PCS=1;CASE=12,140.00,124.00,surf;surf excel;surf 1kg;சர்ஃப்
+LD-SURF-500,Surf Excel Easy Wash 500g,Detergent,PCS,PCS=1;CASE=24,72.00,64.00,surf 500;surf small
+LD-RIN-BAR,Rin Detergent Bar 250g,Detergent,PCS,PCS=1;BOX=10;CASE=40,26.00,23.00,rin;rin bar;ரின்
+LD-VIM-10,Vim Bar Rs10,Dishwash,PCS,PCS=1;BOX=12;CASE=96,10.00,8.70,vim;vim bar;விம்
+LD-LBY-100,Lifebuoy Total Soap 100g,Soap,PCS,PCS=1;BOX=4;CASE=72,38.00,33.50,lifebuoy;lifeboy;லைஃப்பாய்
+LD-LUX-100,Lux Soap 100g,Soap,PCS,PCS=1;BOX=4;CASE=72,40.00,35.20,lux;lux soap;லக்ஸ்
+LD-CLP-1,Clinic Plus Shampoo Sachet Rs1,Shampoo,PCS,PCS=1;STRIP=16;CASE=960,1.00,0.85,clinic plus;clinic;கிளினிக் பிளஸ்
+LD-SUN-2,Sunsilk Shampoo Sachet Rs2,Shampoo,PCS,PCS=1;STRIP=16;CASE=960,2.00,1.70,sunsilk;sunsilk sachet;சன்சில்க்
+LD-PEP-100,Pepsodent Toothpaste 100g,Oral care,PCS,PCS=1;BOX=12;CASE=72,55.00,48.00,pepsodent;pepsodant;பெப்சோடென்ட்
+LD-CLU-80,Close Up Toothpaste 80g,Oral care,PCS,PCS=1;BOX=12;CASE=72,52.00,45.50,close up;closeup;க்ளோஸ் அப்
+LD-RL-250,Red Label Tea 250g,Beverages,PCS,PCS=1;CASE=40,145.00,129.00,red label;red label tea;tea;ரெட் லேபிள்
+LD-BRU-50,Bru Instant Coffee 50g,Beverages,PCS,PCS=1;CASE=48,110.00,97.00,bru;bru coffee;ப்ரூ
+LD-KIS-200,Kissan Tomato Ketchup 200g,Foods,PCS,PCS=1;CASE=24,60.00,52.50,kissan;ketchup;sauce;கிஸ்ஸான்

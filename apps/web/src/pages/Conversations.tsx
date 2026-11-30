@@ -102,12 +102,7 @@ function ConversationList({ selectedId }: { selectedId?: string }) {
                   <Icon name="person" size={12} />
                   Staff
                 </span>
-              ) : (
-                <span className="badge bot">
-                  <Icon name="bot" size={12} />
-                  Assistant
-                </span>
-              )}
+              ) : null}
             </span>
           </Link>
         ))}

@@ -117,7 +117,7 @@ export const authRoutes: FastifyPluginAsync<{ secureCookie: boolean; sendMail: S
     const { token } = req.params as { token: string };
     const r = await getPool().query<{ email: string; role: Role; tenant_name: string }>(
       `SELECT i.email, i.role, t.name AS tenant_name FROM invitations i JOIN tenants t ON t.id = i.tenant_id AND t.status = 'active'
-        WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()`,
+        WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()`,
       [sha256(token)],
     );
     const i = r.rows[0];
@@ -135,7 +135,7 @@ export const authRoutes: FastifyPluginAsync<{ secureCookie: boolean; sendMail: S
       const inv = (
         await tx.query<{ id: string; tenant_id: string; email: string; role: Role }>(
           `SELECT i.id, i.tenant_id, i.email, i.role FROM invitations i JOIN tenants t ON t.id = i.tenant_id AND t.status = 'active'
-            WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now() FOR UPDATE OF i`,
+            WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now() FOR UPDATE OF i`,
           [sha256(body.token)],
         )
       ).rows[0];
@@ -209,15 +209,15 @@ export const authRoutes: FastifyPluginAsync<{ secureCookie: boolean; sendMail: S
       // Sent after answering, so the response time does not reveal whether the account exists.
       void sendMail({
         to: u.email,
-        subject: "Reset your Order Assistant password",
+        subject: "Reset your OrderLine password",
         text: `Hello ${u.display_name},
 
-Someone (hopefully you) asked to reset your Order Assistant password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:
+Someone (hopefully you) asked to reset your OrderLine password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:
 
 ${link}
 
 If you did not ask for this, ignore this email: your password stays the same.`,
-        html: `<p>Hello ${esc(u.display_name)},</p><p>Someone (hopefully you) asked to reset your Order Assistant password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:</p><p><a href="${esc(link)}">Choose a new password</a></p><p>If you did not ask for this, ignore this email: your password stays the same.</p>`,
+        html: `<p>Hello ${esc(u.display_name)},</p><p>Someone (hopefully you) asked to reset your OrderLine password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:</p><p><a href="${esc(link)}">Choose a new password</a></p><p>If you did not ask for this, ignore this email: your password stays the same.</p>`,
       }).catch((err) => req.log.error({ err }, "password reset email failed"));
     }
     return { ok: true };
@@ -253,7 +253,7 @@ If you did not ask for this, ignore this email: your password stays the same.`,
       await tx.query(`UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, [r.user_id, hash]);
       await tx.query(`UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, [r.user_id]);
       // Signed out everywhere: whoever knew the old password loses access now.
-      await tx.query(`DELETE FROM sessions WHERE user_id = $1`, [r.user_id]);
+      await tx.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [r.user_id]);
       await writeAudit(tx, { tenant_id: null, actor_type: "user", actor_id: r.user_id, action: "auth.password_reset", entity_type: "user", entity_id: r.user_id });
       return r.email;
     });

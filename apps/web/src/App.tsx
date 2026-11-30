@@ -14,6 +14,8 @@ import { RetailersPage } from "./pages/Retailers";
 import { MorePage } from "./pages/More";
 import { TodayPage } from "./pages/Today";
 import { Icon } from "./icons";
+import { ThemeSwitch } from "./theme";
+import { AboutPage, ContactPage, JoinPage, Landing, PrivacyPage, TermsPage } from "./site/Site";
 
 export const ROLE_LABEL = { OWNER: "Owner", OPERATOR: "Operator", VIEWER: "Viewer" } as const;
 
@@ -65,10 +67,10 @@ function Sidebar() {
     <aside className="sidebar" aria-label="Main navigation">
       <div className="brand">
         <span className="brand-mark">
-          <Icon name="store" />
+          <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <span style={{ minWidth: 0 }}>
-          Order Assistant
+          OrderLine
           <span className="tenant-name">{me.tenant?.name}</span>
         </span>
       </div>
@@ -98,6 +100,7 @@ function Sidebar() {
             </select>
           </label>
         )}
+        <ThemeSwitch />
         <button className="linkbtn" onClick={() => signOut.mutate()}>
           Sign out
         </button>
@@ -171,6 +174,13 @@ function Home() {
 export function App() {
   return (
     <Routes>
+      {/* The public website: visitors see it, signed-in staff are sent to their dashboard from "/". */}
+      <Route path="/" element={<Landing />} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+      <Route path="/join" element={<JoinPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/accept-invite" element={<AcceptInvitePage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

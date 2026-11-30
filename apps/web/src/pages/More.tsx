@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useMe } from "../auth";
 import { PHONE_TABS, ROLE_LABEL, useSignOut } from "../App";
 import { Icon } from "../icons";
+import { ThemeSwitch } from "../theme";
 
 interface NavItem {
   to: string;
@@ -29,6 +30,10 @@ export function MorePage({ nav }: { nav: NavItem[] }) {
           </div>
           <div className="cell-sub">{me.user.email}</div>
         </div>
+      </div>
+      <div className="card card-pad theme-row">
+        <span>Colours</span>
+        <ThemeSwitch />
       </div>
       <div className="card menu-list">
         {items.map((n) => (

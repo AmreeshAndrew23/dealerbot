@@ -4,9 +4,10 @@ import { api, ApiError, type Retailer, type RetailerDraft, type UnknownSender } 
 import { fmtAgo, fmtFull, fmtPhone } from "../format";
 import { useMe } from "../auth";
 import { Icon } from "../icons";
+import { ShopUpload } from "./ShopUpload";
 
 type Filter = "active" | "inactive" | "all";
-type Panel = { kind: "add"; phone?: string; contact?: string } | { kind: "edit"; retailer: Retailer } | null;
+type Panel = { kind: "add"; phone?: string; contact?: string } | { kind: "edit"; retailer: Retailer } | { kind: "upload" } | null;
 
 /**
  * The shops this distributor serves and the phone number each orders from. Only an active number
@@ -70,6 +71,11 @@ export function RetailersPage() {
         </div>
         <div className="head-actions">
           {canEdit && (
+            <button className="btn" onClick={() => open({ kind: "upload" })}>
+              <Icon name="upload" size={16} /> Bulk upload
+            </button>
+          )}
+          {canEdit && (
             <button className="btn primary" onClick={() => open({ kind: "add" })}>
               <Icon name="plus" size={16} /> Add retailer
             </button>
@@ -84,6 +90,16 @@ export function RetailersPage() {
       )}
       {toggle.error && <p className="error-text">{toggle.error instanceof ApiError ? toggle.error.message : "Could not save the change."}</p>}
 
+      {panel?.kind === "upload" && (
+        <ShopUpload
+          onClose={() => setPanel(null)}
+          onDone={(m) => {
+            setPanel(null);
+            setNotice(m);
+            refresh();
+          }}
+        />
+      )}
       {panel?.kind === "add" && (
         <RetailerForm
           key={panel.phone ?? "new"}
@@ -179,6 +195,7 @@ export function RetailersPage() {
                     {r.shop_name} {!r.active && <span className="badge neutral">Disconnected</span>} {r.app_access && <span className="badge bot">App</span>}
                   </div>
                   {r.contact_name && <div className="cell-sub">{r.contact_name}</div>}
+                  {r.address_line && <div className="cell-sub">{[r.address_line, r.city, r.pincode].filter(Boolean).join(", ")}</div>}
                   {r.notes && <div className="cell-sub">{r.notes}</div>}
                 </td>
                 <td>
@@ -325,10 +342,18 @@ function RetailerForm({
   const [phone, setPhone] = useState(retailer?.phone ?? prefill?.phone ?? "");
   const [area, setArea] = useState(retailer?.area ?? "");
   const [notes, setNotes] = useState(retailer?.notes ?? "");
+  const [altPhone, setAltPhone] = useState(retailer?.alt_phone ?? "");
+  const [address, setAddress] = useState(retailer?.address_line ?? "");
+  const [pincode, setPincode] = useState(retailer?.pincode ?? "");
+  const [gstin, setGstin] = useState(retailer?.gstin ?? "");
+  const [city, setCity] = useState(retailer?.city ?? "");
+  const [pan, setPan] = useState(retailer?.pan ?? "");
+  // New shops need owner, address, city, PIN and GSTIN (PAN comes from the GSTIN); older shops are filled in when edited.
+  const isNew = !retailer;
 
   const save = useMutation({
     mutationFn: () => {
-      const body: RetailerDraft = { shop_name: shop, contact_name: contact, phone, area, notes };
+      const body: RetailerDraft = { shop_name: shop, contact_name: contact, phone, area, notes, alt_phone: altPhone, address_line: address, city, pincode, gstin, pan };
       return retailer
         ? api<Retailer>(`/v1/retailers/${retailer.id}`, { method: "PATCH", body })
         : api<Retailer>("/v1/retailers", { method: "POST", body: { ...body, active: true } });
@@ -343,7 +368,7 @@ function RetailerForm({
     const hit = (e.details.fields as Array<{ path: string; message: string }> | undefined)?.find((x) => x.path.split(".")[0] === f);
     return hit ? hit.message : null;
   };
-  const anyFieldErr = ["shop_name", "contact_name", "phone", "area", "notes"].some((f) => fieldErr(f));
+  const anyFieldErr = ["shop_name", "contact_name", "phone", "area", "notes", "alt_phone", "address_line", "city", "pincode", "gstin", "pan"].some((f) => fieldErr(f));
   const Err = ({ f }: { f: string }) => {
     const m = fieldErr(f);
     return m ? <span className="error-text">{m}</span> : null;
@@ -375,15 +400,47 @@ function RetailerForm({
           <Err f="phone" />
         </div>
         <div className="field">
-          <label htmlFor="r-contact">Contact person (optional)</label>
-          <input id="r-contact" className="input" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Murugan anna" />
+          <label htmlFor="r-contact">Owner / contact person{isNew ? "" : " (optional)"}</label>
+          <input id="r-contact" className="input" required={isNew} minLength={2} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Murugan anna" />
           <span className="hint">The assistant greets them by this name.</span>
           <Err f="contact_name" />
+        </div>
+        <div className="field">
+          <label htmlFor="r-alt">Second phone (optional)</label>
+          <input id="r-alt" className="input" inputMode="tel" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} placeholder="Another mobile or landline" />
+          <span className="hint">For calls only. Orders come from the phone number above.</span>
+          <Err f="alt_phone" />
+        </div>
+        <div className="field span-2">
+          <label htmlFor="r-address">Shop address{isNew ? "" : " (optional)"}</label>
+          <input id="r-address" className="input" required={isNew} minLength={5} maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Door no., street, landmark" />
+          <Err f="address_line" />
+        </div>
+        <div className="field">
+          <label htmlFor="r-city">City / town{isNew ? "" : " (optional)"}</label>
+          <input id="r-city" className="input" required={isNew} minLength={2} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Chennai" />
+          <Err f="city" />
         </div>
         <div className="field">
           <label htmlFor="r-area">Area / route (optional)</label>
           <input id="r-area" className="input" value={area} onChange={(e) => setArea(e.target.value)} placeholder="T Nagar" />
           <Err f="area" />
+        </div>
+        <div className="field">
+          <label htmlFor="r-pin">PIN code{isNew ? "" : " (optional)"}</label>
+          <input id="r-pin" className="input" required={isNew} pattern="[1-9][0-9]{2} ?[0-9]{3}" title="6-digit PIN code" inputMode="numeric" maxLength={7} value={pincode} onChange={(e) => setPincode(e.target.value)} placeholder="600017" />
+          <Err f="pincode" />
+        </div>
+        <div className="field">
+          <label htmlFor="r-gstin">GSTIN{isNew ? "" : " (optional)"}</label>
+          <input id="r-gstin" className="input" required={isNew} maxLength={20} style={{ textTransform: "uppercase" }} value={gstin} onChange={(e) => setGstin(e.target.value)} placeholder="33ABCDE1234F1Z5" />
+          <Err f="gstin" />
+        </div>
+        <div className="field">
+          <label htmlFor="r-pan">PAN</label>
+          <input id="r-pan" className="input" maxLength={12} style={{ textTransform: "uppercase" }} value={pan} onChange={(e) => setPan(e.target.value)} placeholder="ABCDE1234F" />
+          <span className="hint">Leave empty to take it from the GSTIN.</span>
+          <Err f="pan" />
         </div>
         <div className="field span-2">
           <label htmlFor="r-notes">Notes (optional, staff only)</label>

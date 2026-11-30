@@ -38,7 +38,7 @@ try {
         )
       ).rows[0];
       if (!a) throw new Error(`no admin ${values.email}`);
-      await tx.query(`DELETE FROM platform_admin_sessions WHERE admin_id = $1`, [a.id]);
+      await tx.query(`UPDATE platform_admin_sessions SET revoked_at = now() WHERE admin_id = $1 AND revoked_at IS NULL`, [a.id]);
       await writeAudit(tx, { tenant_id: null, actor_type: "system", actor_id: "cli", action: "admin.2fa_reset", entity_type: "platform_admin", entity_id: a.id });
     });
     console.log(`admin ${values.email}: authenticator cleared; they set it up again at the next sign-in`);
@@ -46,7 +46,7 @@ try {
     await withTx(async (tx) => {
       const a = (await tx.query<{ id: string }>(`UPDATE platform_admins SET active = false, updated_at = now() WHERE lower(email) = lower($1) RETURNING id`, [values.email])).rows[0];
       if (!a) throw new Error(`no admin ${values.email}`);
-      await tx.query(`DELETE FROM platform_admin_sessions WHERE admin_id = $1`, [a.id]);
+      await tx.query(`UPDATE platform_admin_sessions SET revoked_at = now() WHERE admin_id = $1 AND revoked_at IS NULL`, [a.id]);
       await writeAudit(tx, { tenant_id: null, actor_type: "system", actor_id: "cli", action: "admin.disabled", entity_type: "platform_admin", entity_id: a.id });
     });
     console.log(`admin ${values.email} disabled`);
@@ -60,7 +60,7 @@ try {
       const a = existing
         ? (await tx.query<{ id: string }>(`UPDATE platform_admins SET display_name = $2, password_hash = $3, active = true, updated_at = now() WHERE id = $1 RETURNING id`, [existing.id, values.name, hash])).rows[0]!
         : (await tx.query<{ id: string }>(`INSERT INTO platform_admins (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id`, [values.email, values.name, hash])).rows[0]!;
-      if (existing) await tx.query(`DELETE FROM platform_admin_sessions WHERE admin_id = $1`, [a.id]);
+      if (existing) await tx.query(`UPDATE platform_admin_sessions SET revoked_at = now() WHERE admin_id = $1 AND revoked_at IS NULL`, [a.id]);
       await writeAudit(tx, { tenant_id: null, actor_type: "system", actor_id: "cli", action: existing ? "admin.updated" : "admin.created", entity_type: "platform_admin", entity_id: a.id });
       return a.id;
     });

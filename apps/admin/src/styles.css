@@ -32,7 +32,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0f1412;
     --surface: #171e1b;
     --surface-2: #1c2521;
@@ -54,7 +54,32 @@
     --bad-soft: #3a1d1a;
     --bubble-in: #1c2521;
     --bubble-out: #1b3d30;
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1412;
+  --surface: #171e1b;
+  --surface-2: #1c2521;
+  --ink: #e5ebe7;
+  --muted: #a0aca5;
+  --faint: #7c8982;
+  --line: #2a3530;
+  --brand: #145c45;
+  --accent: #5cc39b;
+  --accent-soft: #173027;
+  --hl: #f0b63a;
+  --hl-ink: #1f1a08;
+  --hl-soft: #33290f;
+  --ok: #74c487;
+  --ok-soft: #173123;
+  --warn: #e8b25a;
+  --warn-soft: #33270f;
+  --bad: #ef8f84;
+  --bad-soft: #3a1d1a;
+  --bubble-in: #1c2521;
+  --bubble-out: #1b3d30;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -210,3 +235,65 @@ p { margin: 0 0 10px; }
 .manual code { display: block; margin-top: 6px; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; letter-spacing: 0.06em; overflow-wrap: anywhere; }
 .code-input { font-size: 22px; letter-spacing: 0.3em; text-align: center; }
 .linkish { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font-size: inherit; }
+
+/* Light / dark switch */
+.theme-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
+.theme-switch button { border: 0; background: none; padding: 4px 11px; border-radius: 999px; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.theme-switch button[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
+
+.theme-switch.on-brand { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); justify-self: start; }
+.theme-switch.on-brand button { color: #dcefe6; }
+.theme-switch.on-brand button[aria-checked="true"] { background: #fff; color: #0f6b4f; }
+
+/* ---------- Polish (26 Nov 2026): neutral top bar, aligned numbers ---------- */
+body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { letter-spacing: -0.01em; }
+.topbar { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line); }
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand::before { content: ""; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); box-shadow: inset 0 -6px 0 var(--hl); }
+.who { opacity: 1; color: var(--muted); }
+.btn.ghost-light { background: transparent; border-color: var(--line); color: var(--ink); }
+.btn.ghost-light:hover:not(:disabled) { background: var(--surface-2); color: var(--bad); }
+.btn { border-radius: 9px; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* ---------- dealer details, add-dealer form, sign-ups (27 Nov 2026) ---------- */
+.req { color: var(--bad); font-weight: 700; }
+.form-group { margin: 22px 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.form-grid .field.wide { grid-column: 1 / -1; }
+.sticky-actions { position: sticky; bottom: 0; background: var(--surface); padding: 12px 0; border-top: 1px solid var(--line); margin-top: 18px; }
+.lead-note { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; margin: 10px 0 4px; font-size: 14px; }
+.details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0; }
+.details div { min-width: 0; }
+.details dt { font-size: 12px; color: var(--muted); font-weight: 600; }
+.details dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.admin-nav { display: flex; gap: 4px; margin-left: 18px; }
+.admin-nav button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 7px 12px; border-radius: 8px; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.admin-nav button:hover { background: var(--surface-2); color: var(--ink); }
+.admin-nav button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.nav-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--hl); color: var(--hl-ink); font-size: 12px; display: inline-grid; place-items: center; }
+.lead-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.lead { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
+.lead.new { border-color: color-mix(in srgb, var(--hl) 55%, var(--line)); }
+.lead.closed { opacity: .65; }
+.lead-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lead-top .muted { margin-left: auto; }
+.kind { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.kind.shop { background: var(--surface-2); color: var(--muted); }
+.lead-status { font-size: 12px; font-weight: 600; color: var(--muted); }
+.lead-status.new { color: color-mix(in srgb, var(--hl) 70%, var(--ink)); }
+.lead-who { display: flex; gap: 6px 14px; flex-wrap: wrap; margin-top: 6px; font-size: 14px; color: var(--muted); }
+.lead-msg { margin: 8px 0 0; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; font-size: 14px; white-space: pre-wrap; }
+.lead .actions { margin-top: 10px; }
+.btn.ghost { background: transparent; border-color: transparent; }
+@media (max-width: 899px) {
+  .form-grid, .details { grid-template-columns: 1fr; }
+  .admin-nav { margin-left: 4px; }
+  .admin-nav button { padding: 6px 8px; }
+}
+
+/* App mark (27 Nov 2026): the OrderLine icon replaces the shop symbol wherever the logo shows. */
+.mark-img { width: 100%; height: 100%; display: block; border-radius: inherit; }
+:is(.logo, .brand-mark, .site-mark, .admin-mark):has(> .mark-img) { background: none !important; box-shadow: none !important; padding: 0; overflow: hidden; }
+.admin-mark { width: 28px; height: 28px; border-radius: 8px; flex: none; }

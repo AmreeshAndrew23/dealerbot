@@ -51,14 +51,14 @@ export async function createRetailerSession(tenantId: string, retailerId: string
 export async function linkDealer(a: RetailerAccount, tenantId: string, retailerId: string, req: FastifyRequest): Promise<void> {
   await getPool().query(
     `INSERT INTO retailer_sessions (token_hash, tenant_id, retailer_id, expires_at, user_agent)
-     SELECT $1, $2, $3, max(expires_at), $4 FROM retailer_sessions WHERE token_hash = $1
-     ON CONFLICT (token_hash, tenant_id) DO UPDATE SET retailer_id = EXCLUDED.retailer_id`,
+     SELECT $1, $2, $3, max(expires_at), $4 FROM retailer_sessions WHERE token_hash = $1 AND revoked_at IS NULL
+     ON CONFLICT (token_hash, tenant_id) DO UPDATE SET retailer_id = EXCLUDED.retailer_id, expires_at = EXCLUDED.expires_at, revoked_at = NULL`,
     [a.tokenHash, tenantId, retailerId, String(req.headers["user-agent"] ?? "").slice(0, 300)],
   );
 }
 
 export async function unlinkDealer(a: RetailerAccount, tenantId: string): Promise<void> {
-  await getPool().query(`DELETE FROM retailer_sessions WHERE token_hash = $1 AND tenant_id = $2`, [a.tokenHash, tenantId]);
+  await getPool().query(`UPDATE retailer_sessions SET revoked_at = now() WHERE token_hash = $1 AND tenant_id = $2 AND revoked_at IS NULL`, [a.tokenHash, tenantId]);
 }
 
 /**
@@ -79,7 +79,7 @@ export async function loadAccount(tokenHash: string): Promise<RetailerAccount | 
        FROM retailer_sessions s
        JOIN retailers r ON r.tenant_id = s.tenant_id AND r.id = s.retailer_id AND r.active AND r.app_code_hash IS NOT NULL
        JOIN tenants t ON t.id = s.tenant_id AND t.status = 'active'  -- a suspended dealer drops out
-      WHERE s.token_hash = $1 AND s.expires_at > now()
+      WHERE s.token_hash = $1 AND s.expires_at > now() AND s.revoked_at IS NULL
       ORDER BY s.created_at, t.name`,
     [tokenHash],
   );
@@ -107,5 +107,5 @@ export function dealerOf(a: RetailerAccount, tenantId: string): RetailerSession 
 }
 
 export async function destroyRetailerSession(tokenHash: string): Promise<void> {
-  await getPool().query(`DELETE FROM retailer_sessions WHERE token_hash = $1`, [tokenHash]);
+  await getPool().query(`UPDATE retailer_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`, [tokenHash]);
 }

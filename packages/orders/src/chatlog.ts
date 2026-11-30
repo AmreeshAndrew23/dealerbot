@@ -186,7 +186,7 @@ export async function recordUnknownSender(
      ON CONFLICT (tenant_id, phone_e164) DO UPDATE
        SET profile_name = COALESCE(EXCLUDED.profile_name, unknown_senders.profile_name),
            last_text = COALESCE(EXCLUDED.last_text, unknown_senders.last_text),
-           reason = EXCLUDED.reason, attempts = unknown_senders.attempts + 1, last_at = now()`,
+           reason = EXCLUDED.reason, attempts = unknown_senders.attempts + 1, last_at = now(), dismissed_at = NULL`,
     [u.tenantId, u.phone, u.profileName, u.text ? u.text.slice(0, 300) : null, u.reason],
   );
 }

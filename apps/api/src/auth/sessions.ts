@@ -56,7 +56,7 @@ export async function loadSession(token: string | undefined): Promise<SessionUse
        JOIN users u ON u.id = s.user_id AND u.active
        JOIN memberships m ON m.tenant_id = s.tenant_id AND m.user_id = s.user_id AND m.active
        JOIN tenants t ON t.id = s.tenant_id AND t.status = 'active'  -- a suspended dealer signs its staff out
-      WHERE s.token_hash = $1 AND s.expires_at > now()`,
+      WHERE s.token_hash = $1 AND s.expires_at > now() AND s.revoked_at IS NULL`,
     [tokenHash],
   );
   const row = r.rows[0];
@@ -69,5 +69,5 @@ export async function loadSession(token: string | undefined): Promise<SessionUse
 }
 
 export async function destroySession(tokenHash: string): Promise<void> {
-  await getPool().query(`DELETE FROM sessions WHERE token_hash = $1`, [tokenHash]);
+  await getPool().query(`UPDATE sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`, [tokenHash]);
 }

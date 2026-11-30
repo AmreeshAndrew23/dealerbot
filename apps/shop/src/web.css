@@ -179,7 +179,7 @@ button.bar-who { cursor: pointer; }
 .bottom-tabs button[aria-current="page"] { color: var(--brand); }
 .bottom-tabs button[aria-current="page"] .tab-icon::after { content: ""; position: absolute; inset: -4px -14px; border-radius: 999px; background: var(--accent-soft); z-index: -1; }
 .bottom-tabs .tab-icon { isolation: isolate; }
-@media (prefers-color-scheme: dark) { .bottom-tabs button[aria-current="page"] { color: var(--accent); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bottom-tabs button[aria-current="page"] { color: var(--accent); } } :root[data-theme="dark"] .bottom-tabs button[aria-current="page"] { color: var(--accent); }
 .web.phone .dealer-body .messages { padding: 12px 12px 14px; }
 .web.phone .cart-bar { bottom: 12px; }
 
@@ -207,7 +207,7 @@ button.bar-who { cursor: pointer; }
 /* ---------- big mic on an empty chat (S6) ---------- */
 .big-mic { display: grid; justify-items: center; gap: 8px; margin: 0 auto 18px; border: 0; background: none; color: var(--brand); font-weight: 700; font-size: 1rem; cursor: pointer; }
 .big-mic-dot { width: 76px; height: 76px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; box-shadow: 0 0 0 8px var(--accent-soft); }
-@media (prefers-color-scheme: dark) { .big-mic { color: var(--accent); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .big-mic { color: var(--accent); } } :root[data-theme="dark"] .big-mic { color: var(--accent); }
 .composer .send { width: 50px; min-width: 50px; height: 50px; }
 
 /* ---------- price list rows on a phone (S3) ---------- */
@@ -221,7 +221,7 @@ button.bar-who { cursor: pointer; }
 .pack-seg button:first-child { border-left: 0; }
 .pack-seg button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); }
 .add-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 18px; border-radius: 10px; border: 1.5px solid var(--brand); background: none; color: var(--brand); font-weight: 700; cursor: pointer; }
-@media (prefers-color-scheme: dark) { .add-btn { border-color: var(--accent); color: var(--accent); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .add-btn { border-color: var(--accent); color: var(--accent); } } :root[data-theme="dark"] .add-btn { border-color: var(--accent); color: var(--accent); }
 .pack-line { font-size: 0.82em; }
 .product .hint { margin: 4px 0 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
@@ -244,3 +244,101 @@ button.bar-who { cursor: pointer; }
 /* ---------- install the app (S7) ---------- */
 .install { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .install p { margin: 0; flex: 1; }
+
+/* Light / dark switch (Account) */
+.theme-switch { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
+.theme-switch button { border: 0; background: none; padding: 8px 16px; min-height: 40px; border-radius: 999px; color: var(--muted); font-weight: 600; cursor: pointer; }
+.theme-switch button[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
+
+/* ======================================================================================
+   Polish (26 Nov 2026): calm neutral chrome, green only where it means "act" or "you are here",
+   denser lists, bigger numbers. Everything below overrides the rules above.
+   ====================================================================================== */
+body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { letter-spacing: -0.01em; }
+
+/* top bar: surface colour with a hairline, not a green slab */
+.topbar { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line); }
+.brand .logo, .bar-who .logo { background: var(--brand); color: var(--brand-ink); }
+.topnav button { color: var(--muted); }
+.topnav button:hover { background: var(--surface-2); color: var(--ink); }
+.topnav button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.me-chip span { opacity: 1; color: var(--muted); }
+.bar-who .avatar { background: var(--accent-soft); color: var(--accent); }
+.bar-text span { opacity: 1; color: var(--muted); }
+.bar-btn { color: var(--muted); }
+.bar-btn[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.bottom-tabs { box-shadow: 0 -1px 0 var(--line); border-top: 0; }
+
+/* greeting + numbers */
+.hello { margin: 2px 0 16px; }
+.hello h1 { font-size: 1.35rem; margin: 0 0 2px; }
+.hello p { margin: 0; }
+.stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.stats .stat { padding: 14px 16px; gap: 2px; border-radius: 14px; box-shadow: var(--shadow); align-content: start; }
+.stat-n { font-size: 1.9rem; line-height: 1.1; font-weight: 800; }
+.stat-l { color: var(--muted); font-size: 0.88em; line-height: 1.3; }
+.stat.hot { background: var(--hl-soft); border-color: color-mix(in srgb, var(--hl) 55%, var(--line)); }
+.stat.hot .stat-n { color: color-mix(in srgb, var(--hl) 70%, var(--ink)); }
+
+/* install: one quiet line */
+.install { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 18px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 0.92em; }
+.install > span { flex: 1; min-width: 0; }
+.install strong { color: var(--ink); }
+
+/* dealer cards: tap the head to chat; actions as an even footer */
+.section-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; margin: 6px 0 10px; }
+.dealer-card { padding: 0; gap: 0; border-radius: 14px; overflow: hidden; }
+.dealer-card > .dealer-card-head { padding: 14px 16px 6px; }
+.dealer-card > .card-preview { padding: 0 16px; color: var(--muted); font-size: 0.92em; }
+.dealer-card > .dealer-tags { padding: 8px 16px 0; }
+.dealer-card > .card-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 12px; border-top: 1px solid var(--line); }
+.card-actions > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; }
+.card-actions > button + button { border-left: 1px solid var(--line); }
+.card-actions > button:hover { background: var(--surface-2); }
+.dealer-add { width: 100%; height: 100%; min-height: 72px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px dashed var(--line); border-radius: 14px; background: none; color: var(--accent); text-align: left; cursor: pointer; }
+.dealer-add > span { display: grid; gap: 2px; }
+.dealer-add strong { color: var(--ink); }
+.dealer-add:hover { border-color: var(--accent); }
+
+/* price list: one card, rows with hairlines, price on the right */
+.products { gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+.products .product { border: 0; border-radius: 0; border-top: 1px solid var(--line); padding: 12px 14px; gap: 2px; }
+.products .product:first-child { border-top: 0; }
+.products .product.has { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.p-name { font-weight: 650; line-height: 1.3; }
+.p-price { font-weight: 800; white-space: nowrap; }
+.product-sub { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 0.84em; }
+.product-ctl { margin-top: 8px; }
+.pack-seg { border-radius: 9px; }
+.pack-seg button { min-height: 36px; min-width: 48px; padding: 0 10px; font-size: 0.92em; background: var(--surface-2); color: var(--muted); }
+.pack-seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.add-btn { min-height: 38px; padding: 0 16px; border: 0; background: var(--brand); color: var(--brand-ink); border-radius: 9px; }
+:root:not([data-theme="light"]) .add-btn, :root[data-theme="dark"] .add-btn { border: 0; color: var(--brand-ink); }
+.pack-line { color: var(--accent); font-weight: 600; font-size: 0.84em; margin-top: 4px; }
+
+/* lists and cards everywhere */
+.order-row { border-radius: 14px; padding: 14px 12px 14px 16px; }
+.order-row:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.panel { border-radius: 14px; }
+.btn { border-radius: 10px; }
+
+/* Flow fixes (26 Nov 2026): no empty columns */
+.prices-wide.no-cart { grid-template-columns: minmax(0, 1fr); }
+.prices-main { padding: 18px 24px 40px; }
+.prices-wide.no-cart .prices-main { max-width: 1180px; }
+.toolbar { flex-wrap: nowrap; }
+.toolbar .search { flex: 0 0 320px; }
+.toolbar .cats { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
+.list-note { margin: 4px 0 10px; }
+.table-wrap { border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.products-table td:first-child { min-width: 220px; }
+.prices-wide.no-cart .prices-main { max-width: none; }
+@media (min-width: 900px) { .scroll.page { max-width: 1120px; } }
+.dealer-cards > li:has(> .dealer-add) { align-self: start; }
+.dealer-add { height: auto; }
+
+/* App mark (27 Nov 2026): the OrderLine icon replaces the shop symbol wherever the logo shows. */
+.mark-img { width: 100%; height: 100%; display: block; border-radius: inherit; }
+:is(.logo, .brand-mark, .site-mark, .admin-mark):has(> .mark-img) { background: none !important; box-shadow: none !important; padding: 0; overflow: hidden; }
+.admin-mark { width: 28px; height: 28px; border-radius: 8px; flex: none; }

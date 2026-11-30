@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { api, ApiError, dashboardOrigin, errorText, type Admin, type DealerDetail, type DealerRow, type Invite, type MeResp } from "./api";
+import { AddDealerForm, BusinessDetails, Leads, useLeads, type Lead } from "./DealerDetails";
+import { ThemeSwitch } from "./theme";
 
 // ---------- small helpers ----------
 function useHash(): string[] {
@@ -109,7 +111,7 @@ function SecondStep({ me, onDone }: { me: MeResp; onDone: (d: MeResp) => void })
             <p className="muted">Then type the 6-digit code it shows to finish.</p>
           </>
         ) : (
-          <p className="muted">Open your authenticator app and type the 6-digit code for Order Assistant admin ({me.admin.email}).</p>
+          <p className="muted">Open your authenticator app and type the 6-digit code for OrderLine admin ({me.admin.email}).</p>
         )}
         <div className="field">
           <label htmlFor="code">6-digit code</label>
@@ -191,6 +193,13 @@ function Shell({ admin }: { admin: Admin }) {
     },
   });
   const list = useQuery({ queryKey: ["dealers"], queryFn: () => api<{ dealers: DealerRow[] }>("/dealers") });
+  const leads = useLeads();
+  const newLeads = (leads.data?.leads ?? []).filter((l) => l.status === "new").length;
+  // The sign-up being turned into a dealer (pre-fills the Add dealer form).
+  const [leadFor, setLeadFor] = useState<Lead | undefined>(undefined);
+  useEffect(() => {
+    if (section !== "new") setLeadFor(undefined);
+  }, [section]);
   // Signed out elsewhere (session expired): back to sign-in.
   useEffect(() => {
     if (list.error instanceof ApiError && list.error.status === 401) void qc.invalidateQueries({ queryKey: ["me"] });
@@ -200,9 +209,19 @@ function Shell({ admin }: { admin: Admin }) {
     <div className="web">
       <header className="topbar">
         <button className="brand" onClick={() => go("/")}>
-          App admin
+          <span className="admin-mark" aria-hidden="true"><img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" /></span>
+          OrderLine admin
         </button>
+        <nav className="admin-nav">
+          <button aria-current={section !== "leads" ? "page" : undefined} onClick={() => go("/")}>
+            Dealers
+          </button>
+          <button aria-current={section === "leads" ? "page" : undefined} onClick={() => go("/leads")}>
+            Sign-ups {newLeads > 0 && <span className="nav-count">{newLeads}</span>}
+          </button>
+        </nav>
         <span className="grow" />
+        <ThemeSwitch />
         <span className="who">{admin.display_name}</span>
         <button className="btn ghost-light small" onClick={() => logout.mutate()} disabled={logout.isPending}>
           Sign out
@@ -212,8 +231,23 @@ function Shell({ admin }: { admin: Admin }) {
         <section className="list-pane">
           <DealerList rows={list.data?.dealers} loading={list.isPending} error={list.error} current={section === "d" ? id : undefined} />
         </section>
-        <section className={`detail-pane ${section === "new" || section === "d" ? "open" : ""}`}>
-          {section === "new" ? <AddDealer /> : section === "d" && id ? <DealerPanel key={id} id={id} /> : <Overview rows={list.data?.dealers} />}
+        <section className={`detail-pane ${section === "new" || section === "d" || section === "leads" ? "open" : ""}`}>
+          {section === "new" ? (
+            <AddDealer key={leadFor?.id ?? "new"} lead={leadFor} />
+          ) : section === "d" && id ? (
+            <DealerPanel key={id} id={id} />
+          ) : section === "leads" ? (
+            <Leads
+              title={<PaneTitle title="Website sign-ups" />}
+              onAddDealer={(l) => {
+                setLeadFor(l);
+                go("/new");
+              }}
+              onOpenDealer={(d) => go(`/d/${d}`)}
+            />
+          ) : (
+            <Overview rows={list.data?.dealers} />
+          )}
         </section>
       </div>
     </div>
@@ -244,11 +278,7 @@ function Overview({ rows }: { rows?: DealerRow[] }) {
   ];
   return (
     <div className="panel-body">
-      <PaneTitle title="All dealers">
-        <button className="btn primary" onClick={() => go("/new")}>
-          + Add dealer
-        </button>
-      </PaneTitle>
+      <PaneTitle title="All dealers" />
       <div className="stats">
         <div className="stat">
           <span>Active dealers</span>
@@ -352,7 +382,7 @@ function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loa
                 <td>
                   <strong>{r.name}</strong>
                   <div className="muted small">
-                    Added {date(r.created_at)} · {r.staff} staff
+                    {r.city ? `${r.city} · ` : ""}Added {date(r.created_at)} · {r.staff} staff
                   </div>
                 </td>
                 <td data-label="Owner">
@@ -379,29 +409,23 @@ function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loa
 }
 
 // ---------- add a dealer ----------
-function AddDealer() {
-  const qc = useQueryClient();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const add = useMutation({
-    mutationFn: () => api<{ dealer: { id: string; name: string }; invite: Invite }>("/dealers", { method: "POST", body: { name, owner_email: email } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["dealers"] }),
-  });
-  if (add.data) {
+function AddDealer({ lead }: { lead?: Lead }) {
+  const [added, setAdded] = useState<{ dealer: { id: string; name: string }; invite: Invite } | null>(null);
+  const [round, setRound] = useState(0);
+  if (added) {
     return (
       <div className="panel-body">
-        <PaneTitle title={`${add.data.dealer.name} added`} />
-        <InviteLink invite={add.data.invite} dealerName={add.data.dealer.name} />
+        <PaneTitle title={`${added.dealer.name} added`} />
+        <InviteLink invite={added.invite} dealerName={added.dealer.name} />
         <div className="actions">
-          <button className="btn primary" onClick={() => go(`/d/${add.data.dealer.id}`)}>
+          <button className="btn primary" onClick={() => go(`/d/${added.dealer.id}`)}>
             Open dealer
           </button>
           <button
             className="btn"
             onClick={() => {
-              add.reset();
-              setName("");
-              setEmail("");
+              setAdded(null);
+              setRound(round + 1);
             }}
           >
             Add another
@@ -410,42 +434,7 @@ function AddDealer() {
       </div>
     );
   }
-  return (
-    <form
-      className="panel-body"
-      onSubmit={(e) => {
-        e.preventDefault();
-        add.mutate();
-      }}
-    >
-      <PaneTitle title="Add a dealer" />
-      <p className="muted">
-        You'll get a one-time link for the dealer's owner. They open it, choose their own password, and can then add their staff, products and shops.
-      </p>
-      <div className="field">
-        <label htmlFor="dn">Dealer name</label>
-        <input id="dn" className="input" required minLength={2} maxLength={100} placeholder="e.g. Sri Murugan Agencies" value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="de">Owner's email</label>
-        <input id="de" className="input" type="email" required placeholder="owner@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <span className="hint">They sign in to the staff dashboard with this email.</span>
-      </div>
-      {add.error && (
-        <p className="error-text" role="alert">
-          {errorText(add.error)}
-        </p>
-      )}
-      <div className="actions">
-        <button className="btn primary" disabled={add.isPending}>
-          {add.isPending ? "Adding…" : "Add dealer"}
-        </button>
-        <button type="button" className="btn" onClick={() => go("/")}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
+  return <AddDealerForm key={round} lead={round === 0 ? lead : undefined} title={<PaneTitle title="Add a dealer" />} onAdded={setAdded} onCancel={() => go(lead ? "/leads" : "/")} />;
 }
 
 function PaneTitle({ title, children }: { title: string; children?: ReactNode }) {
@@ -529,6 +518,7 @@ function DealerPanel({ id }: { id: string }) {
         </div>
       </div>
       <WeeklyOrders weeks={x.weekly_orders} appShops={x.app_shops} added={x.created_at} />
+      <BusinessDetails key={x.updated_at} dealer={x} onDone={refresh} />
       <Rename dealer={x} onDone={refresh} />
       <Suspend dealer={x} onDone={refresh} />
       <Staff dealer={x} onChange={() => refresh()} />

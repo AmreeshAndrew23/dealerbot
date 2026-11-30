@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- OrderLine app icon: an order sent by chat, ticked when the dealer accepts it. -->
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512">
+      <stop offset="0" stop-color="#16845f"/>
+      <stop offset="1" stop-color="#0a4434"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.2" r="0.8">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6c449"/>
+      <stop offset="1" stop-color="#dd9a06"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9f1ec"/>
+    </linearGradient>
+  </defs>
+  <g id="tile">
+    <rect width="512" height="512" rx="114" fill="url(#bg)"/>
+    <rect width="512" height="512" rx="114" fill="url(#glow)"/>
+  </g>
+  <g id="glyph">
+    <!-- chat bubble -->
+    <path d="M168 120h176a52 52 0 0 1 52 52v120a52 52 0 0 1-52 52H214l-58 46a8 8 0 0 1-13-6.5V341A52 52 0 0 1 116 292V172a52 52 0 0 1 52-52z" fill="url(#paper)"/>
+    <!-- order lines -->
+    <g stroke="#0f6b4f" stroke-width="22" stroke-linecap="round">
+      <line x1="170" y1="186" x2="318" y2="186"/>
+      <line x1="170" y1="236" x2="282" y2="236"/>
+      <line x1="170" y1="286" x2="232" y2="286" stroke-opacity="0.45"/>
+    </g>
+    <!-- accepted tick -->
+    <circle cx="350" cy="334" r="74" fill="url(#bg)"/>
+    <circle cx="350" cy="334" r="60" fill="url(#gold)"/>
+    <path d="M322 335l19 19 37-39" fill="none" stroke="#1f1a08" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

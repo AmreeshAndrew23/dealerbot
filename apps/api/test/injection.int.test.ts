@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import type { Extractor } from "@fmcg/orders";
+import { SHOP_DETAILS } from "./shop-details";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -59,7 +60,7 @@ describe.skipIf(!enabled)("Injection attempts in chats (integration)", () => {
     await q(`INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [c.tenant, u]);
     const owner = cookieOf(await app.inject({ method: "POST", url: "/v1/auth/login", payload: { email: "o@alpha.test", password: PW } }), "fmcg_session");
     c.owner = owner;
-    const shop = (await app.inject({ method: "POST", url: "/v1/retailers", headers: { cookie: owner }, payload: { shop_name: "Kumar Stores", phone: "9876543210" } })).json().id;
+    const shop = (await app.inject({ method: "POST", url: "/v1/retailers", headers: { cookie: owner }, payload: { ...SHOP_DETAILS, shop_name: "Kumar Stores", phone: "9876543210" } })).json().id;
     const code = (await app.inject({ method: "POST", url: `/v1/retailers/${shop}/app-code`, headers: { cookie: owner } })).json().code;
     c.shop = cookieOf(await app.inject({ method: "POST", url: "/v1/app/login", payload: { phone: "9876543210", code } }), "fmcg_retailer");
     expect((await say("english")).statusCode).toBe(200);

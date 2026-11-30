@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { repoRoot } from "@fmcg/config";
-import { closePool, withTx, writeAudit } from "@fmcg/db";
+import { closePool, withTenantTx, withTx, writeAudit } from "@fmcg/db";
 import { importCatalogue } from "@fmcg/catalogue";
 import { resolveTenant } from "./tenant";
 
@@ -23,8 +23,9 @@ if (!values.file) {
 
 try {
   const csv = readFileSync(path.resolve(repoRoot, values.file), "utf8");
-  const res = await withTx(async (tx) => {
-    const tenant = await resolveTenant(tx, values.tenant);
+  // Resolve the dealer, then import inside its row-level-security scope so only its products are seen.
+  const tenant = await withTx((tx) => resolveTenant(tx, values.tenant));
+  const res = await withTenantTx(tenant.id, async (tx) => {
     const r = await importCatalogue(tx, tenant.id, csv, { dryRun: values["dry-run"]!, hideMissing: values["hide-missing"]! });
     if (r.applied) {
       await writeAudit(tx, { tenant_id: tenant.id, actor_type: "system", actor_id: null, action: "catalogue.imported", entity_type: "catalogue", entity_id: null, details: { counts: r.counts, source: values.file } });

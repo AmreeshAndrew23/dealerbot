@@ -21,7 +21,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       );
       const invites = await tx.query(
         `SELECT id, email, role, expires_at, created_at FROM invitations
-          WHERE accepted_at IS NULL AND expires_at > now() ORDER BY created_at DESC`,
+          WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC`,
       );
       return { users: members.rows, invitations: invites.rows };
     });
@@ -37,7 +37,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         [body.email],
       );
       if (already.rowCount) throw new ApiError(409, "ALREADY_MEMBER", "This person already has access.");
-      await tx.query(`DELETE FROM invitations WHERE lower(email) = lower($1) AND accepted_at IS NULL`, [body.email]);
+      await tx.query(`UPDATE invitations SET revoked_at = now() WHERE lower(email) = lower($1) AND accepted_at IS NULL AND revoked_at IS NULL`, [body.email]);
       const r = await tx.query<{ id: string; expires_at: Date }>(
         `INSERT INTO invitations (tenant_id, email, role, token_hash, created_by, expires_at)
          VALUES ($1,$2,$3,$4,$5, now() + make_interval(days => $6)) RETURNING id, expires_at`,
@@ -63,7 +63,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
     const s = requireStaff(req, "users.manage");
     const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
     await withTenantTx(s.tenantId, async (tx) => {
-      const r = await tx.query(`DELETE FROM invitations WHERE id = $1 AND accepted_at IS NULL`, [id]);
+      const r = await tx.query(`UPDATE invitations SET revoked_at = now() WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL`, [id]);
       if (!r.rowCount) throw notFound("Invitation");
       await writeAudit(tx, { tenant_id: s.tenantId, actor_type: "user", actor_id: s.userId, action: "invitation.revoked", entity_type: "invitation", entity_id: id });
     });
@@ -84,7 +84,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         if (owners.rows[0].n <= 1) throw new ApiError(409, "LAST_OWNER", "There must be at least one active owner.");
       }
       await tx.query(`UPDATE memberships SET role = $2, active = $3, updated_at = now() WHERE user_id = $1`, [id, nextRole, nextActive]);
-      if (!nextActive) await tx.query(`DELETE FROM sessions WHERE user_id = $1`, [id]);
+      if (!nextActive) await tx.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [id]);
       await writeAudit(tx, {
         tenant_id: s.tenantId,
         actor_type: "user",

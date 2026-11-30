@@ -32,7 +32,11 @@ const schema = z.object({
   /** Email (Brevo, brevo.com): password-reset links. Without a key, links are only written to the log. */
   BREVO_API_KEY: z.string().default(""),
   MAIL_FROM_EMAIL: z.string().default(""),
-  MAIL_FROM_NAME: z.string().default("Order Assistant"),
+  MAIL_FROM_NAME: z.string().default("OrderLine"),
+  /** Shown on the public website (Contact page, footer). Empty = not shown. */
+  PUBLIC_CONTACT_EMAIL: z.string().default(""),
+  /** WhatsApp / phone number shown on the public website, e.g. +91 98765 43210. Empty = not shown. */
+  PUBLIC_CONTACT_PHONE: z.string().default(""),
 });
 
 export type AppConfig = z.infer<typeof schema>;

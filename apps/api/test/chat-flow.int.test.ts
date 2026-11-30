@@ -6,6 +6,7 @@
 // Runs only when TEST_DATABASE_URL points at a database whose name ends in "_test" (it is wiped).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import { SHOP_DETAILS } from "./shop-details";
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "";
 const enabled = /_test(\?.*)?$/.test(TEST_DB);
@@ -153,7 +154,7 @@ describe.skipIf(!enabled)("Chat flow on the dealer side (integration)", () => {
     }
     const s = (await get(`/v1/retailers/unknown-senders`)).json().senders;
     expect(s).toEqual([expect.objectContaining({ phone: "+919811111111", profile_name: "Selvi", last_text: "2 box good day", attempts: 2, reason: "not_a_retailer" })]);
-    const add = await post(`/v1/retailers`, { shop_name: "Selvi Stores", phone: "98111 11111" });
+    const add = await post(`/v1/retailers`, { ...SHOP_DETAILS, shop_name: "Selvi Stores", phone: "98111 11111" });
     expect(add.statusCode).toBe(201);
     expect((await get(`/v1/retailers/unknown-senders`)).json().senders).toEqual([]);
   });
