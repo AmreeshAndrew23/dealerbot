@@ -270,12 +270,20 @@ function Overview({ rows }: { rows?: DealerRow[] }) {
   const shops = active.reduce((n, r) => n + r.app_shops, 0);
   const week = active.reduce((n, r) => n + r.orders_week, 0);
   const invited = rows.filter((r) => !r.owners.length && r.pending_owner).length;
-  const needs = [
+  const reasons = [
     ...rows.filter((r) => !r.owners.length).map((r) => ({ r, why: r.pending_owner ? `Owner invited (${r.pending_owner}), not joined yet` : "No owner: send an invite" })),
     ...active
       .filter((r) => r.owners.length && (daysSince(r.last_order_at) ?? Infinity) >= QUIET)
       .map((r) => ({ r, why: r.last_order_at ? `No order for ${daysSince(r.last_order_at)} days` : "No orders yet" })),
+    ...active.filter((r) => r.details_missing).map((r) => ({ r, why: "Business details missing (GSTIN, PAN, address…)" })),
   ];
+  // One entry per dealer, with all its reasons.
+  const needs: Array<{ r: DealerRow; why: string }> = [];
+  for (const x of reasons) {
+    const hit = needs.find((n) => n.r.id === x.r.id);
+    if (hit) hit.why += ` · ${x.why}`;
+    else needs.push({ ...x });
+  }
   return (
     <div className="panel-body">
       <PaneTitle title="All dealers" />
@@ -299,7 +307,7 @@ function Overview({ rows }: { rows?: DealerRow[] }) {
       </div>
       <h3 className="section-h">Needs a look</h3>
       {needs.length === 0 ? (
-        <p className="muted">Every dealer has an owner and an order in the last {QUIET} days.</p>
+        <p className="muted">Every dealer has an owner, full business details and an order in the last {QUIET} days.</p>
       ) : (
         <ul className="needs">
           {needs.map(({ r, why }) => (

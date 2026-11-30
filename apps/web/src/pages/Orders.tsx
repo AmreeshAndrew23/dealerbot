@@ -157,8 +157,21 @@ export function OrdersPage() {
             }}
           />
         ) : (
-          <div className="empty" style={{ marginTop: 80 }}>
-            {list.data && orders.length === 0 ? "Nothing here." : "Select an order to review it."}
+          <div className="detail-empty">
+            <span className="detail-empty-icon" aria-hidden="true">
+              <Icon name="orders" size={26} />
+            </span>
+            {list.data && orders.length === 0 ? (
+              <>
+                <strong>No orders in this list</strong>
+                <p>Orders that shops confirm in the app or on chat arrive under To review. You approve each one before it goes further.</p>
+              </>
+            ) : (
+              <>
+                <strong>Pick an order</strong>
+                <p>Choose an order on the left to see its lines, check the prices and approve it.</p>
+              </>
+            )}
           </div>
         )}
       </section>

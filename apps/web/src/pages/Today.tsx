@@ -5,8 +5,56 @@ import { api } from "../api";
 import { useMe } from "../auth";
 import { fmtAgo, fmtRelativeDay } from "../format";
 import { rupees } from "./Orders";
+import { Icon } from "../icons";
+
+/** The steps a new dealer goes through before shops can order. Hidden once every step is done. */
+function GetStarted({ s, canManage }: { s: Today["setup"]; canManage: boolean }) {
+  const steps: Array<{ done: boolean; title: string; text: string; to: string; action: string; optional?: boolean }> = [
+    { done: s.products > 0, title: "Add your products", text: "Upload your price list or add products one by one, with pack sizes and rates.", to: "/catalogue", action: "Add products" },
+    { done: s.shops > 0, title: "Add your shops", text: "Each shop with its owner, phone, address, GSTIN and PAN. Bulk upload works for long lists.", to: "/retailers", action: "Add shops" },
+    { done: s.on_app > 0, title: "Send shops their app code", text: "Open a shop and press App code, then send the message on WhatsApp.", to: "/retailers", action: "Send codes" },
+    { done: s.staff > 1, title: "Invite your staff", text: "Give order-takers their own sign-in so you can see who approved what.", to: "/staff", action: "Invite", optional: true },
+    { done: s.orders > 0, title: "Take the first order", text: "When a shop sends an order it appears under Orders for you to approve.", to: "/orders", action: "Open orders" },
+  ];
+  const done = steps.filter((x) => x.done).length;
+  if (done === steps.length) return null;
+  const next = steps.find((x) => !x.done && !x.optional) ?? steps.find((x) => !x.done)!;
+  return (
+    <section className="card setup">
+      <div className="card-head">
+        <h2>Get started</h2>
+        <span className="cell-sub">
+          {done} of {steps.length} done
+        </span>
+      </div>
+      <div className="setup-bar" aria-hidden="true">
+        <span style={{ width: `${(done / steps.length) * 100}%` }} />
+      </div>
+      <ol className="setup-steps">
+        {steps.map((x) => (
+          <li key={x.title} className={x.done ? "done" : x === next ? "next" : ""}>
+            <span className="setup-dot">{x.done ? <Icon name="check" size={14} /> : null}</span>
+            <div className="todo-main">
+              <strong>
+                {x.title}
+                {x.optional && <span className="cell-sub"> · optional</span>}
+              </strong>
+              {!x.done && <div className="cell-sub">{x.text}</div>}
+            </div>
+            {!x.done && canManage && (
+              <Link className={`btn small${x === next ? " primary" : ""}`} to={x.to}>
+                {x.action}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
 interface Today {
+  setup: { products: number; shops: number; on_app: number; incomplete: number; orders: number; staff: number };
   review: { count: number; total: string; oldest: Array<{ id: string; order_number: string; retailer_name: string; created_at: string; total: string; line_count: number }> };
   waiting_for_tally: number;
   today: { count: number; total: string };
@@ -31,7 +79,8 @@ export function TodayPage() {
   const me = useMe();
   const q = useQuery({ queryKey: ["today"], queryFn: () => api<Today>("/v1/today"), refetchInterval: 15_000 });
   const t = q.data;
-  const nothing = t && t.review.count === 0 && !t.chats?.count && !t.words_to_check;
+  const nothing = t && t.review.count === 0 && !t.chats?.count && !t.words_to_check && !t.setup.incomplete;
+  const canManage = me.permissions.includes("contacts.authorise");
   return (
     <div className="page today">
       <div className="page-head">
@@ -46,6 +95,7 @@ export function TodayPage() {
       {q.error && !t && <div className="empty">Could not load today's summary.</div>}
       {t && (
         <>
+          <GetStarted s={t.setup} canManage={canManage} />
           <div className="kpis">
             <Link to="/orders" className={`kpi${t.review.count ? " hot" : ""}`}>
               <span className="kpi-n">{t.review.count}</span>
@@ -112,6 +162,19 @@ export function TodayPage() {
                     </Link>
                   </li>
                 ))}
+                {t.setup.incomplete > 0 && (
+                  <li>
+                    <div className="todo-main">
+                      <strong>
+                        {t.setup.incomplete} shop{t.setup.incomplete === 1 ? "" : "s"} with details missing
+                      </strong>
+                      <div className="cell-sub">Owner, address, city, PIN, GSTIN or PAN. Open each shop and add them.</div>
+                    </div>
+                    <Link className="btn small" to="/retailers?show=missing">
+                      Complete
+                    </Link>
+                  </li>
+                )}
                 {!!t.words_to_check && (
                   <li>
                     <div className="todo-main">

@@ -75,6 +75,8 @@ export interface DealerRow {
   city: string | null;
   contact_name: string | null;
   contact_phone: string | null;
+  /** Contact, address, PIN, GSTIN or PAN not recorded yet. */
+  details_missing: boolean;
   suspended_at: string | null;
   created_at: string;
   staff: number;

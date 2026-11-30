@@ -78,7 +78,21 @@ export const todayRoutes: FastifyPluginAsync = async (app) => {
         ).rows[0]!.n;
       }
 
+      // Getting started: what a new dealer still has to set up, and shops whose details are incomplete.
+      const setup = (
+        await tx.query<{ products: number; shops: number; on_app: number; incomplete: number; orders: number; staff: number }>(
+          `SELECT (SELECT count(*) FROM skus WHERE active)::int AS products,
+                  (SELECT count(*) FROM retailers WHERE active)::int AS shops,
+                  (SELECT count(*) FROM retailers WHERE active AND app_code_hash IS NOT NULL)::int AS on_app,
+                  (SELECT count(*) FROM retailers WHERE active AND (contact_name IS NULL OR address_line IS NULL OR city IS NULL
+                     OR pincode IS NULL OR gstin IS NULL OR pan IS NULL))::int AS incomplete,
+                  (SELECT count(*) FROM orders)::int AS orders,
+                  (SELECT count(*) FROM memberships WHERE active)::int AS staff`,
+        )
+      ).rows[0]!;
+
       return {
+        setup,
         review: { count: totals.review_n, total: totals.review_total, oldest },
         waiting_for_tally: totals.tally_n,
         today: { count: totals.today_n, total: totals.today_total },

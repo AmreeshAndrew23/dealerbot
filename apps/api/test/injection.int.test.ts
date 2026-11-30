@@ -114,6 +114,9 @@ describe.skipIf(!enabled)("Injection attempts in chats (integration)", () => {
     expect(t.quiet).toMatchObject({ days: 7, count: 0, never_ordered: 0 });
     expect(typeof t.words_to_check).toBe("number");
     expect(t.chats).toMatchObject({ count: expect.any(Number) });
+    // Getting started: one shop with full details (PAN taken from its GSTIN), on the app, one order.
+    expect(t.setup).toMatchObject({ shops: 1, on_app: 1, incomplete: 0, orders: 1 });
+    expect(t.setup.products).toBeGreaterThan(0);
   });
 
   it("a fooled model cannot order absurd quantities: code caps them and asks", async () => {

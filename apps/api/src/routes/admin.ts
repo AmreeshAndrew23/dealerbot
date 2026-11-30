@@ -201,6 +201,8 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
     await requireAdmin(req);
     const r = await getPool().query(
       `SELECT t.id, t.name, t.status, t.suspended_at, t.created_at, t.city, t.contact_name, t.contact_phone,
+              (t.contact_name IS NULL OR t.contact_phone IS NULL OR t.address_line IS NULL OR t.city IS NULL
+                OR t.pincode IS NULL OR t.gstin IS NULL OR t.pan IS NULL) AS details_missing,
               (SELECT count(*)::int FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS staff,
               (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active) AS retailers,
               (SELECT count(*)::int FROM retailers r WHERE r.tenant_id = t.id AND r.active AND r.app_code_hash IS NOT NULL) AS app_shops,

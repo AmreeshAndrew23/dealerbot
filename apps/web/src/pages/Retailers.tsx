@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Retailer, type RetailerDraft, type UnknownSender } from "../api";
 import { fmtAgo, fmtFull, fmtPhone } from "../format";
@@ -6,7 +7,10 @@ import { useMe } from "../auth";
 import { Icon } from "../icons";
 import { ShopUpload } from "./ShopUpload";
 
-type Filter = "active" | "inactive" | "all";
+type Filter = "active" | "missing" | "inactive" | "all";
+
+/** A connected shop without the details every new shop now gives (owner, address, city, PIN, GSTIN, PAN). */
+export const detailsMissing = (r: Retailer) => r.active && (!r.contact_name || !r.address_line || !r.city || !r.pincode || !r.gstin || !r.pan);
 type Panel = { kind: "add"; phone?: string; contact?: string } | { kind: "edit"; retailer: Retailer } | { kind: "upload" } | null;
 
 /**
@@ -26,7 +30,8 @@ export function RetailersPage() {
 
   const [panel, setPanel] = useState<Panel>(null);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>("active");
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(params.get("show") === "missing" ? "missing" : "active");
   // "Quiet longest" puts the shops that stopped ordering first (never ordered last).
   const [sort, setSort] = useState<"name" | "quiet">("name");
   const [notice, setNotice] = useState<string | null>(null);
@@ -44,13 +49,19 @@ export function RetailersPage() {
   });
 
   const retailers = list.data?.retailers ?? [];
-  const counts = { active: retailers.filter((r) => r.active).length, inactive: retailers.filter((r) => !r.active).length, all: retailers.length };
+  const counts = {
+    active: retailers.filter((r) => r.active).length,
+    missing: retailers.filter(detailsMissing).length,
+    inactive: retailers.filter((r) => !r.active).length,
+    all: retailers.length,
+  };
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const digits = q.replace(/\D/g, "");
     const found = retailers.filter((r) => {
       if (filter === "active" && !r.active) return false;
       if (filter === "inactive" && r.active) return false;
+      if (filter === "missing" && !detailsMissing(r)) return false;
       if (digits.length >= 4 && r.phone.replace(/\D/g, "").includes(digits)) return true;
       const hay = [r.shop_name, r.contact_name ?? "", r.area ?? "", r.phone].join(" ").toLowerCase();
       return words.every((w) => hay.includes(w));
@@ -141,11 +152,13 @@ export function RetailersPage() {
           </select>
         </label>
         <div className="seg" role="group" aria-label="Show">
-          {(["active", "inactive", "all"] as const).map((f) => (
-            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === "active" ? "Connected" : f === "inactive" ? "Disconnected" : "All"} {counts[f]}
-            </button>
-          ))}
+          {(["active", "missing", "inactive", "all"] as const)
+            .filter((f) => f !== "missing" || counts.missing > 0 || filter === "missing")
+            .map((f) => (
+              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {f === "active" ? "Connected" : f === "missing" ? "Details missing" : f === "inactive" ? "Disconnected" : "All"} <span className="seg-n">{counts[f]}</span>
+              </button>
+            ))}
         </div>
       </div>
 
@@ -192,10 +205,11 @@ export function RetailersPage() {
               <tr key={r.id} className={`${r.active ? "" : "row-hidden"}${canEdit ? " clickable" : ""}`} onClick={canEdit ? () => open({ kind: "edit", retailer: r }) : undefined}>
                 <td>
                   <div style={{ fontWeight: 600 }}>
-                    {r.shop_name} {!r.active && <span className="badge neutral">Disconnected</span>} {r.app_access && <span className="badge bot">App</span>}
+                    {r.shop_name} {!r.active && <span className="badge neutral">Disconnected</span>} {r.app_access && <span className="badge bot">App</span>}{" "}
+                    {detailsMissing(r) && <span className="badge warn" title="Owner, address, city, PIN, GSTIN or PAN missing. Edit to add them.">Details missing</span>}
                   </div>
                   {r.contact_name && <div className="cell-sub">{r.contact_name}</div>}
-                  {r.address_line && <div className="cell-sub">{[r.address_line, r.city, r.pincode].filter(Boolean).join(", ")}</div>}
+                  {r.address_line && <div className="cell-sub one-line">{[r.address_line, r.pincode].filter(Boolean).join(", ")}</div>}
                   {r.notes && <div className="cell-sub">{r.notes}</div>}
                 </td>
                 <td>
@@ -204,7 +218,7 @@ export function RetailersPage() {
                 </td>
                 <td>
                   <span className="stack-label">Area </span>
-                  {r.area ?? <span className="cell-sub">-</span>}
+                  {r.area || r.city ? [r.area, r.city].filter(Boolean).join(", ") : <span className="cell-sub">-</span>}
                 </td>
                 <td className="num">
                   <span className="stack-label">Last order </span>
@@ -224,7 +238,7 @@ export function RetailersPage() {
                     <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                       {r.active && !r.app_access && (
                         <button className="btn small primary" onClick={() => open({ kind: "edit", retailer: r })} title="Make an access code for the customer app and send it on WhatsApp">
-                          Send app code
+                          App code
                         </button>
                       )}
                       <button className="btn small" onClick={() => open({ kind: "edit", retailer: r })}>
