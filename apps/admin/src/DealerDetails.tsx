@@ -312,7 +312,7 @@ export function Leads({ onAddDealer, onOpenDealer, title }: { onAddDealer: (l: L
   return (
     <div className="panel-body">
       {title}
-      <p className="muted">People who filled in the form on the OrderLine website. Call or WhatsApp them, then add dealers from here.</p>
+      <p className="muted">People who filled in the form on the OrderLion website. Call or WhatsApp them, then add dealers from here.</p>
       <div className="chips" role="group" aria-label="Show">
         <button className="chip" aria-pressed={show === "open"} onClick={() => setShow("open")}>
           To follow up

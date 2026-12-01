@@ -19,7 +19,7 @@ const INVITE_TTL_DAYS = 7;
 const DUMMY_HASH = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAA";
 /** Wrong authenticator codes allowed per sign-in before the password must be entered again. */
 const MAX_CODE_ATTEMPTS = 5;
-const TOTP_ISSUER = "OrderLine admin";
+const TOTP_ISSUER = "OrderLion admin";
 
 /** What the admin app shows next: the authenticator code, setting up the authenticator, or the app. */
 const nextStep = (s: Pick<AdminSession, "stage" | "totpEnabled">) => (s.stage === "full" ? "done" : s.totpEnabled ? "code" : "enrol");

@@ -1,4 +1,4 @@
-// The public OrderLine website: home, about, contact / join, privacy, terms. Shown at the main
+// The public OrderLion website: home, about, contact / join, privacy, terms. Shown at the main
 // address to visitors; signed-in staff are sent on to their dashboard. Wording describes only what
 // the product really does today (no invented customers, prices or company details).
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -22,11 +22,11 @@ const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
 
 function Logo() {
   return (
-    <Link to="/" className="site-logo" aria-label="OrderLine home">
+    <Link to="/" className="site-logo" aria-label="OrderLion home">
       <span className="site-mark" aria-hidden="true">
         <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
       </span>
-      OrderLine
+      OrderLion
     </Link>
   );
 }
@@ -96,7 +96,7 @@ function SiteLayout({ children }: { children: ReactNode }) {
             <Link to="/contact">Send us a message</Link>
           </div>
         </div>
-        <div className="site-wrap site-copy">© {new Date().getFullYear()} OrderLine</div>
+        <div className="site-wrap site-copy">© {new Date().getFullYear()} OrderLion</div>
       </footer>
     </div>
   );
@@ -156,7 +156,7 @@ function HomePage() {
             <p className="site-eyebrow">For FMCG distributors and kirana shops</p>
             <h1>Shop orders, sorted before they reach your desk.</h1>
             <p className="site-lead">
-              OrderLine takes orders from your shops in Tamil, English or Tanglish, typed, spoken or picked from your price list, checks them against your rates and
+              OrderLion takes orders from your shops in Tamil, English or Tanglish, typed, spoken or picked from your price list, checks them against your rates and
               stock, and puts them in one queue for your staff to approve.
             </p>
             <div className="site-ctas">
@@ -181,10 +181,10 @@ function HomePage() {
           <ol className="site-steps">
             <li>
               <strong>The shop orders</strong>
-              <span>In the OrderLine app: by chat, by voice or from your price list.</span>
+              <span>In the OrderLion app: by chat, by voice or from your price list.</span>
             </li>
             <li>
-              <strong>OrderLine checks it</strong>
+              <strong>OrderLion checks it</strong>
               <span>Matches every product and pack to your catalogue, shows the shop a summary, and waits for their YES.</span>
             </li>
             <li>
@@ -220,7 +220,7 @@ function HomePage() {
       <section className="site-band">
         <div className="site-wrap site-band-row">
           <div>
-            <h2>Want OrderLine for your distribution business?</h2>
+            <h2>Want OrderLion for your distribution business?</h2>
             <p>Tell us about your business. We set it up with your price list and shops, and talk about pricing.</p>
           </div>
           <Link to="/join?as=dealer" className="site-btn big light">
@@ -281,20 +281,20 @@ function Page({ title, lead, children }: { title: string; lead?: string; childre
 
 export function AboutPage() {
   return (
-    <Page title="About OrderLine" lead="We build ordering software for the distributors who keep India's kirana shops stocked, and for the shops themselves.">
+    <Page title="About OrderLion" lead="We build ordering software for the distributors who keep India's kirana shops stocked, and for the shops themselves.">
       <div className="site-prose">
         <p>
           A distributor's day is full of orders that arrive by phone call, WhatsApp message and voice note, in Tamil, English and everything in between. Someone has to
           read each one, work out which product and which pack was meant, check the rate, and type it into the billing software. Mistakes cost money and trust.
         </p>
         <p>
-          OrderLine does that first step for you. Shops order the way they already talk. OrderLine matches every line to your own catalogue, asks the shop when
+          OrderLion does that first step for you. Shops order the way they already talk. OrderLion matches every line to your own catalogue, asks the shop when
           something is unclear, and only puts an order in front of your staff once the shop has confirmed it.
         </p>
         <h2>What we believe</h2>
         <ul>
           <li>
-            <strong>Never guess.</strong> When OrderLine is not sure which product a shop means, it asks. A wrong order is worse than a question.
+            <strong>Never guess.</strong> When OrderLion is not sure which product a shop means, it asks. A wrong order is worse than a question.
           </li>
           <li>
             <strong>People stay in charge.</strong> Your staff approve every order. Prices come only from your price list, never from the assistant.
@@ -309,7 +309,7 @@ export function AboutPage() {
         <h2>Work with us</h2>
         <p>
           We are onboarding our first distributors now. If you run a distribution business, <Link to="/join?as=dealer">tell us about it</Link>. If you run a shop, ask
-          your dealer about OrderLine, or <Link to="/join?as=shop">leave your number</Link> and we will let your dealer know.
+          your dealer about OrderLion, or <Link to="/join?as=shop">leave your number</Link> and we will let your dealer know.
         </p>
       </div>
     </Page>
@@ -349,7 +349,7 @@ export function ContactPage() {
 
 export function JoinPage() {
   return (
-    <Page title="Join OrderLine" lead="Tell us a little about you. We reply within one working day.">
+    <Page title="Join OrderLion" lead="Tell us a little about you. We reply within one working day.">
       <JoinForm />
     </Page>
   );
@@ -392,11 +392,11 @@ function JoinForm() {
       <div className="site-kind" role="radiogroup" aria-label="I am">
         <button type="button" role="radio" aria-checked={kind === "dealer"} onClick={() => setKind("dealer")}>
           <strong>I am a dealer / distributor</strong>
-          <span>I supply shops and want OrderLine for my business</span>
+          <span>I supply shops and want OrderLion for my business</span>
         </button>
         <button type="button" role="radio" aria-checked={kind === "shop"} onClick={() => setKind("shop")}>
           <strong>I run a shop</strong>
-          <span>I want to order from my dealers on OrderLine</span>
+          <span>I want to order from my dealers on OrderLion</span>
         </button>
       </div>
       <div className="site-fields">
@@ -469,7 +469,7 @@ function JoinForm() {
       )}
       <div className="site-form-foot">
         <p>
-          We use these details only to contact you about OrderLine. See our <Link to="/privacy">privacy notice</Link>.
+          We use these details only to contact you about OrderLion. See our <Link to="/privacy">privacy notice</Link>.
         </p>
         <button className="site-btn big" disabled={state === "sending"}>
           {state === "sending" ? "Sending…" : "Send"}
@@ -488,12 +488,12 @@ export function PrivacyPage() {
     <Page title="Privacy notice" lead={`Last updated ${UPDATED}.`}>
       <div className="site-prose">
         <p>
-          This notice explains what personal data OrderLine handles, why, and the choices you have. It follows India's Digital Personal Data Protection Act, 2023.
+          This notice explains what personal data OrderLion handles, why, and the choices you have. It follows India's Digital Personal Data Protection Act, 2023.
         </p>
         <h2>Who is responsible</h2>
         <p>
-          Each <strong>dealer</strong> (distributor) using OrderLine decides which shops it serves and keeps its own records of them; for that data the dealer is
-          responsible and OrderLine processes it on the dealer's behalf. OrderLine is responsible for the data of dealers' staff accounts and for details sent
+          Each <strong>dealer</strong> (distributor) using OrderLion decides which shops it serves and keeps its own records of them; for that data the dealer is
+          responsible and OrderLion processes it on the dealer's behalf. OrderLion is responsible for the data of dealers' staff accounts and for details sent
           through this website.
         </p>
         <h2>What we collect</h2>
@@ -533,13 +533,13 @@ export function PrivacyPage() {
         <p>Some of these providers process data outside India.</p>
         <h2>How long we keep it</h2>
         <p>
-          OrderLine keeps a full record of orders, chats, shop and dealer details, and every change made to them, so that any order can be checked later. When
+          OrderLion keeps a full record of orders, chats, shop and dealer details, and every change made to them, so that any order can be checked later. When
           something is removed in the app (a shop, a staff member, a product detail, a sign-up), it is hidden from the screens and marked as removed in our
           records, not erased.
         </p>
         <ul>
           <li>Orders: at least 8 years, because they are business and tax records.</li>
-          <li>Chat messages, shop and dealer details: for as long as the dealer uses OrderLine.</li>
+          <li>Chat messages, shop and dealer details: for as long as the dealer uses OrderLion.</li>
           <li>Website enquiries: for as long as we may need them to talk to you.</li>
         </ul>
         <h2>Your rights</h2>
@@ -567,7 +567,7 @@ export function TermsPage() {
       <div className="site-prose">
         <h2>The service</h2>
         <p>
-          OrderLine helps shops send orders to their dealers and helps dealers check and approve them. OrderLine is not a party to any sale: the contract for goods,
+          OrderLion helps shops send orders to their dealers and helps dealers check and approve them. OrderLion is not a party to any sale: the contract for goods,
           prices, schemes, delivery, payment and invoices is between the shop and its dealer.
         </p>
         <h2>Orders and prices</h2>
@@ -579,15 +579,15 @@ export function TermsPage() {
         <h2>Accounts</h2>
         <ul>
           <li>Keep your password and access code private. You are responsible for what is done with your account.</li>
-          <li>Dealers decide which shops and staff can use OrderLine with them, and can remove access at any time.</li>
+          <li>Dealers decide which shops and staff can use OrderLion with them, and can remove access at any time.</li>
           <li>We may suspend accounts that are misused, for example for spam, fraud or attempts to break the service.</li>
         </ul>
         <h2>Fair use</h2>
         <p>Do not try to access other people's data, overload the service, or use it to send anything unlawful.</p>
         <h2>Availability and liability</h2>
         <p>
-          We work to keep OrderLine available and accurate, but we cannot promise it will always be uninterrupted or error-free. Staff should check orders before
-          approving them. To the extent the law allows, OrderLine is not liable for indirect losses or for the goods and payments between shops and dealers.
+          We work to keep OrderLion available and accurate, but we cannot promise it will always be uninterrupted or error-free. Staff should check orders before
+          approving them. To the extent the law allows, OrderLion is not liable for indirect losses or for the goods and payments between shops and dealers.
         </p>
         <h2>Pricing</h2>
         <p>Pricing for dealers is agreed separately. Contact us for details.</p>

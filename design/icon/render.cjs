@@ -1,10 +1,10 @@
-// Renders the OrderLine icon (orderline-mark.svg) into the PNGs each app serves.
+// Renders the OrderLion icon (orderlion-mark.svg) into the PNGs each app serves.
 // Run from the repo root: node design/icon/render.cjs
 const fs = require("fs");
 const path = require("path");
 const sharp = require(process.env.SHARP_PATH || "sharp"); // sharp sits in the pnpm store (via baileys); pass SHARP_PATH if not hoisted
 
-const src = fs.readFileSync(path.join(__dirname, "orderline-mark.svg"), "utf8");
+const src = fs.readFileSync(path.join(__dirname, "orderlion-mark.svg"), "utf8");
 // Maskable: full-bleed square, glyph shrunk into the 80% safe circle.
 const maskable = src
   .replace(/rx="114"/g, 'rx="0"')

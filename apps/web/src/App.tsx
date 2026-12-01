@@ -70,7 +70,7 @@ function Sidebar() {
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <span style={{ minWidth: 0 }}>
-          OrderLine
+          OrderLion
           <span className="tenant-name">{me.tenant?.name}</span>
         </span>
       </div>

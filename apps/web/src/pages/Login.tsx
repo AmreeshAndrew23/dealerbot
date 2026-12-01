@@ -29,7 +29,7 @@ export function LoginPage() {
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <h1>Sign in</h1>
-        <p className="sub">OrderLine for distributor staff</p>
+        <p className="sub">OrderLion for distributor staff</p>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

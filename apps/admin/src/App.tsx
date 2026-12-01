@@ -111,7 +111,7 @@ function SecondStep({ me, onDone }: { me: MeResp; onDone: (d: MeResp) => void })
             <p className="muted">Then type the 6-digit code it shows to finish.</p>
           </>
         ) : (
-          <p className="muted">Open your authenticator app and type the 6-digit code for OrderLine admin ({me.admin.email}).</p>
+          <p className="muted">Open your authenticator app and type the 6-digit code for OrderLion admin ({me.admin.email}).</p>
         )}
         <div className="field">
           <label htmlFor="code">6-digit code</label>
@@ -210,7 +210,7 @@ function Shell({ admin }: { admin: Admin }) {
       <header className="topbar">
         <button className="brand" onClick={() => go("/")}>
           <span className="admin-mark" aria-hidden="true"><img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" /></span>
-          OrderLine admin
+          OrderLion admin
         </button>
         <nav className="admin-nav">
           <button aria-current={section !== "leads" ? "page" : undefined} onClick={() => go("/")}>

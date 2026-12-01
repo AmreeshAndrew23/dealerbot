@@ -209,15 +209,15 @@ export const authRoutes: FastifyPluginAsync<{ secureCookie: boolean; sendMail: S
       // Sent after answering, so the response time does not reveal whether the account exists.
       void sendMail({
         to: u.email,
-        subject: "Reset your OrderLine password",
+        subject: "Reset your OrderLion password",
         text: `Hello ${u.display_name},
 
-Someone (hopefully you) asked to reset your OrderLine password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:
+Someone (hopefully you) asked to reset your OrderLion password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:
 
 ${link}
 
 If you did not ask for this, ignore this email: your password stays the same.`,
-        html: `<p>Hello ${esc(u.display_name)},</p><p>Someone (hopefully you) asked to reset your OrderLine password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:</p><p><a href="${esc(link)}">Choose a new password</a></p><p>If you did not ask for this, ignore this email: your password stays the same.</p>`,
+        html: `<p>Hello ${esc(u.display_name)},</p><p>Someone (hopefully you) asked to reset your OrderLion password. Open this link within ${RESET_TTL_MINUTES} minutes to choose a new one:</p><p><a href="${esc(link)}">Choose a new password</a></p><p>If you did not ask for this, ignore this email: your password stays the same.</p>`,
       }).catch((err) => req.log.error({ err }, "password reset email failed"));
     }
     return { ok: true };

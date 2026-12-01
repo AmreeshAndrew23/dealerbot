@@ -250,7 +250,7 @@ describe.skipIf(!enabled)("Platform admin API (integration)", () => {
     expect((await send({ kind: "dealer", name: "K2", business: "K2", phone: "90030 10008", city: "Salem", address_line: "1, Main Road", pincode: "636001", gstin: "33ABCDE1234F1Z5", pan: "1234" })).statusCode).toBe(400);
     // A bot fills the hidden field: accepted, nothing stored.
     expect((await send({ kind: "shop", name: "Bot", phone: "9000000002", website: "http://spam" })).statusCode).toBe(201);
-    expect((await app.inject({ method: "GET", url: "/v1/public/info" })).json()).toMatchObject({ name: "OrderLine" });
+    expect((await app.inject({ method: "GET", url: "/v1/public/info" })).json()).toMatchObject({ name: "OrderLion" });
 
     expect((await req("GET", "/v1/admin/leads", staffOfOther)).statusCode).toBe(401);
     const leads = (await req("GET", "/v1/admin/leads", admin)).json().leads;

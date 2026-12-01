@@ -1,6 +1,6 @@
 {
-  "name": "OrderLine: order from your dealers",
-  "short_name": "OrderLine",
+  "name": "OrderLion: order from your dealers",
+  "short_name": "OrderLion",
   "description": "Chat with your distributor, place orders and see their status",
   "start_url": "./",
   "scope": "./",
