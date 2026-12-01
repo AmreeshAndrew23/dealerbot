@@ -53,7 +53,7 @@ export function CataloguePage() {
 
   const toggle = useMutation({
     mutationFn: (p: Product) => api<Product>(`/v1/catalogue/products/${p.id}`, { method: "PATCH", body: { active: !p.active } }),
-    onSuccess: (p) => setNotice(`${p.name} is ${p.active ? "back in the catalogue" : "hidden. Retailers will not be offered it"}.`),
+    onSuccess: (p) => setNotice(`${p.name} is ${p.active ? "back in the catalogue" : "hidden. Shops will not be offered it"}.`),
     onSettled: refresh,
   });
 
@@ -77,22 +77,19 @@ export function CataloguePage() {
           <p className="sub">The assistant uses these product names, pack sizes and prices in the app and on WhatsApp. Changes apply to the next message.</p>
         </div>
         <div className="head-actions">
-          {canEdit && (
-            <>
-              <button className="btn primary" onClick={() => open({ kind: "add" })}>
-                <Icon name="plus" size={16} /> Add product
-              </button>
-              <button className="btn" onClick={() => open({ kind: "import" })}>
-                <Icon name="upload" size={16} /> Bulk upload
-              </button>
-              <a className="btn" href="/v1/catalogue/template.csv" download>
-                <Icon name="download" size={16} /> Template
-              </a>
-            </>
-          )}
           <a className="btn" href="/v1/catalogue/export.csv" download title="Your current items, prices and stock, ready to edit and upload back">
             <Icon name="download" size={16} /> Download list
           </a>
+          {canEdit && (
+            <>
+              <button className="btn" onClick={() => open({ kind: "import" })} title="Add or change many products from an Excel or CSV sheet. The template is in there.">
+                <Icon name="upload" size={16} /> Bulk upload
+              </button>
+              <button className="btn primary" onClick={() => open({ kind: "add" })}>
+                <Icon name="plus" size={16} /> Add product
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -152,7 +149,7 @@ export function CataloguePage() {
       <div className="toolbar">
         <div className="search">
           <Icon name="search" size={16} />
-          <input className="input" type="search" placeholder="Search name, SKU or retailer name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products" />
+          <input className="input" type="search" placeholder="Search name, SKU or what shops call it" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products" />
         </div>
         <div className="seg" role="group" aria-label="Show">
           {(["active", "hidden", "all"] as const).map((f) => (
@@ -179,7 +176,7 @@ export function CataloguePage() {
               <th>Pack sizes</th>
               <th>In stock</th>
               <th className="num">MRP</th>
-              <th className="num" title="What retailers pay. Below it: your purchase rate and margin">
+              <th className="num" title="What shops pay. Below it: your purchase rate and margin">
                 Selling rate
               </th>
               <th>{canEdit ? <span className="sr-only">Actions</span> : null}</th>
@@ -428,7 +425,7 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
           <Err f="purchase_rate" />
         </div>
         <div className="field">
-          <label htmlFor="p-price">Selling rate to retailers per {base} (₹)</label>
+          <label htmlFor="p-price">Selling rate to shops per {base} (₹)</label>
           <input id="p-price" className="input" required inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="8.60" />
           <Err f="dealer_price" />
           {cost.trim() && price.trim() && <Margin cost={cost} sell={price} />}
@@ -455,7 +452,7 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
           <span className="hint">
             {product
               ? "Changing it records a stock correction. For goods received, use the Stock button (adds to the count)."
-              : "Leave empty to not track stock. Retailers can't order more than the stock."}
+              : "Leave empty to not track stock. Shops can't order more than the stock."}
           </span>
           <Err f="stock_qty" />
           <Err f="quantity" />
@@ -494,7 +491,7 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
         </fieldset>
 
         <div className="field span-2">
-          <label htmlFor="p-alias">Names retailers use</label>
+          <label htmlFor="p-alias">Names shops use</label>
           <textarea
             id="p-alias"
             className="textarea"
@@ -532,7 +529,7 @@ const FIELD_LABEL: Record<string, string> = {
   mrp: "MRP",
   purchase_rate: "Purchase rate",
   dealer_price: "Selling rate",
-  aliases: "Retailer names",
+  aliases: "Shop names for it",
   active: "Active",
   stock: "Stock (pcs)",
 };
@@ -963,7 +960,7 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
             </div>
           ) : (
             <div className="stock-big">
-              Not tracked <span className="cell-sub">(retailers can order any quantity)</span>
+              Not tracked <span className="cell-sub">(shops can order any quantity)</span>
             </div>
           )}
         </div>
@@ -1009,7 +1006,7 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
         {valid && (
           <p className="hint">
             {mode === "add" ? `+${pieces} ${unitName(p.base_unit)}. ` : ""}New stock: <strong>{after} {unitName(p.base_unit)}</strong>
-            {after > 0 ? ` (${stockBreakdown(p, after)})` : " (out of stock: retailers cannot order it)"}
+            {after > 0 ? ` (${stockBreakdown(p, after)})` : " (out of stock: shops cannot order it)"}
           </p>
         )}
         {qty.trim() !== "" && !valid && <p className="error-text">Enter a whole number{per > 1 ? ` of ${unitName(unit)}` : ""}.</p>}

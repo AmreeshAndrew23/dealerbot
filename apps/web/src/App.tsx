@@ -45,7 +45,7 @@ const NAV: NavItem[] = [
   { to: "/orders", label: "Orders", short: "Orders", icon: "orders", perm: "orders.view" },
   { to: "/conversations", label: "Conversations", short: "Chats", icon: "chat" },
   { to: "/catalogue", label: "Catalogue", short: "Catalogue", icon: "box", perm: "catalogue.view" },
-  { to: "/retailers", label: "Retailers", short: "Retailers", icon: "store", perm: "orders.view" },
+  { to: "/retailers", label: "Shops", short: "Shops", icon: "store", perm: "orders.view" },
   { to: "/integration", label: "Tally integration", short: "Tally", icon: "plug", soon: true },
   { to: "/staff", label: "Staff", short: "Staff", icon: "users", perm: "users.manage" },
 ];

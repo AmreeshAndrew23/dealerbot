@@ -661,3 +661,25 @@ h1, h2, h3 { letter-spacing: -0.01em; }
   .setup-steps .todo-main { flex: 1 1 calc(100% - 34px); }
   .setup-steps li .btn { margin-left: 34px; }
 }
+
+/* Alignment pass (1 Dec 2026): one page-title style everywhere, tidy table cells, form sections */
+@media (min-width: 861px) {
+  .wb-list-head, .conv-list-head { padding: 28px 20px 12px; }
+  .wb-list-head { padding-bottom: 0; }
+  .wb-list-head h1, .conv-list-head h1 { font-size: 22px; }
+}
+.cell-title { font-weight: 650; }
+.badge-stack { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; }
+.badge-stack .badge { white-space: nowrap; }
+.form-grid .form-section { margin: 10px 0 -4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.form-grid .form-section:first-child { margin-top: 0; }
+.panel-actions .push-left { margin-right: auto; }
+.section-title { font-size: 15px; margin: 28px 0 10px; }
+.thread-pane .detail-empty, .wb-detail .detail-empty { margin-top: 18vh; }
+@media (max-width: 860px) {
+  /* Filters in a toolbar: one row that scrolls sideways instead of a broken grid */
+  .toolbar .seg { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .toolbar .seg button { flex: 1 0 auto; white-space: nowrap; }
+  .toolbar .sort, .toolbar .sort .select { width: 100%; }
+  .table.stack .badge-stack { display: inline-flex; vertical-align: middle; }
+}

@@ -547,17 +547,21 @@ function WeeklyOrders({ weeks, appShops, added }: { weeks: DealerDetail["weekly_
           {total} in 8 weeks · {appShops} shop{appShops === 1 ? "" : "s"} on the app · added {date(added)}
         </span>
       </div>
-      <div className="bars" role="img" aria-label={`Orders per week, last 8 weeks: ${weeks.map((w) => w.orders).join(", ")}`}>
-        {weeks.map((w, i) => (
-          <div key={w.week} className={`bar${i === weeks.length - 1 ? " now" : ""}`} title={`Week of ${label(w.week)}: ${w.orders} order${w.orders === 1 ? "" : "s"}`}>
-            <span className="bar-n">{w.orders || ""}</span>
-            <span className="bar-track">
-              <span className="bar-fill" style={{ height: `${(w.orders / max) * 100}%` }} />
-            </span>
-            <span className="bar-x">{i === weeks.length - 1 ? "This week" : label(w.week)}</span>
-          </div>
-        ))}
-      </div>
+      {total === 0 ? (
+        <p className="chart-empty">No orders in the last 8 weeks.{appShops === 0 ? " No shop has the app yet: the dealer needs to send app codes." : ""}</p>
+      ) : (
+        <div className="bars" role="img" aria-label={`Orders per week, last 8 weeks: ${weeks.map((w) => w.orders).join(", ")}`}>
+          {weeks.map((w, i) => (
+            <div key={w.week} className={`bar${i === weeks.length - 1 ? " now" : ""}`} title={`Week of ${label(w.week)}: ${w.orders} order${w.orders === 1 ? "" : "s"}`}>
+              <span className="bar-n">{w.orders || ""}</span>
+              <span className="bar-track">
+                <span className="bar-fill" style={{ height: `${(w.orders / max) * 100}%` }} />
+              </span>
+              <span className="bar-x">{i === weeks.length - 1 ? "This week" : label(w.week)}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

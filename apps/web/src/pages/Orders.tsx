@@ -33,8 +33,8 @@ const num = (s: string) => String(Number(s));
 export const rupees = (v: string) => "₹" + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const ACTION_TEXT: Record<string, string> = {
-  "order.confirmed_by_retailer": "Retailer confirmed on chat",
-  "order.changed_by_retailer": "Retailer changed the order on chat (new version)",
+  "order.confirmed_by_retailer": "Shop confirmed the order",
+  "order.changed_by_retailer": "Shop changed the order (new version)",
   "order.approved": "Approved",
   "order.rejected": "Rejected",
   "order.cancelled": "Cancelled",
@@ -111,7 +111,7 @@ export function OrdersPage() {
           {list.isPending && <div className="empty">Loading…</div>}
           {list.error && <div className="empty">Could not load orders.</div>}
           {list.data && orders.length === 0 && (
-            <div className="empty">{tab === "review" ? "Nothing to review. New orders appear here when retailers confirm on chat." : "No orders here."}</div>
+            <div className="empty">{tab === "review" ? "Nothing to review. New orders appear here when shops confirm them." : "No orders here."}</div>
           )}
           {orders.map((o) => (
             <Link key={o.id} to={`/orders/${o.id}`} className={`wb-item${o.id === id ? " active" : ""}`}>
@@ -164,7 +164,7 @@ export function OrdersPage() {
             {list.data && orders.length === 0 ? (
               <>
                 <strong>No orders in this list</strong>
-                <p>Orders that shops confirm in the app or on chat arrive under To review. You approve each one before it goes further.</p>
+                <p>Orders that shops confirm in the app arrive under To review. You approve each one before it goes further.</p>
               </>
             ) : (
               <>
@@ -343,7 +343,7 @@ function OrderReview({ id, keys, onDecided }: { id: string; keys: boolean; onDec
               </p>
             ))}
             {blockers.some((b) => b.code === "PRICE_CHANGED") && (
-              <p className="hint">A price changed after the retailer confirmed, so they must agree to the new total. Reject with "Price needs checking" and ask them to order again.</p>
+              <p className="hint">A price changed after the shop confirmed, so they must agree to the new total. Reject with "Price needs checking" and ask them to order again.</p>
             )}
           </div>
         )}
@@ -439,7 +439,7 @@ function OrderReview({ id, keys, onDecided }: { id: string; keys: boolean; onDec
                 ))}
               </div>
               <textarea className="textarea" rows={2} placeholder={`Reason to ${pending.kind} (shown in the order history)`} value={reason} onChange={(e) => setReason(e.target.value)} />
-              <span className="hint">The retailer is told this order was {pending.kind === "reject" ? "not accepted" : "cancelled"} and sees this reason, so write it for them.</span>
+              <span className="hint">The shop is told this order was {pending.kind === "reject" ? "not accepted" : "cancelled"} and sees this reason, so write it for them.</span>
               <div className="row-actions">
                 <button className="btn" onClick={() => setPending(null)}>
                   Back

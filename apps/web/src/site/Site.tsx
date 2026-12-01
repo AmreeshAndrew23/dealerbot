@@ -96,7 +96,12 @@ function SiteLayout({ children }: { children: ReactNode }) {
             <Link to="/contact">Send us a message</Link>
           </div>
         </div>
-        <div className="site-wrap site-copy">© {new Date().getFullYear()} OrderLion</div>
+        <div className="site-wrap">
+          <div className="site-copy">
+            <span>© {new Date().getFullYear()} OrderLion</span>
+            <span>Made for distributors and kirana shops in India</span>
+          </div>
+        </div>
       </footer>
     </div>
   );
@@ -129,7 +134,7 @@ const SHOP_POINTS: Array<[string, string, string]> = [
 
 function Points({ items }: { items: Array<[string, string, string]> }) {
   return (
-    <ul className="site-points">
+    <ul className={`site-points${items.length === 4 ? " four" : ""}`}>
       {items.map(([icon, title, text]) => (
         <li key={title}>
           <span className="site-point-icon" aria-hidden="true">
@@ -265,11 +270,11 @@ function HeroCard() {
   );
 }
 
-function Page({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+function Page({ title, lead, wide, children }: { title: string; lead?: string; wide?: boolean; children: ReactNode }) {
   return (
     <SiteLayout>
       <section className="site-page">
-        <div className="site-wrap narrow">
+        <div className={`site-wrap${wide ? "" : " narrow"}`}>
           <h1>{title}</h1>
           {lead && <p className="site-lead">{lead}</p>}
           {children}
@@ -319,10 +324,10 @@ export function AboutPage() {
 export function ContactPage() {
   const info = useInfo().data;
   return (
-    <Page title="Contact us" lead="Questions, a demo, or pricing for your business: send us a message and we will call or WhatsApp you back.">
-      {(info?.phone || info?.email) && (
-        <div className="site-contact-cards">
-          {info.phone && (
+    <Page wide title="Contact us" lead="Questions, a demo, or pricing for your business: send us your details and we will call or WhatsApp you back.">
+      <div className="site-contact-grid">
+        <aside className="site-contact-side">
+          {info?.phone && (
             <a className="site-contact" href={waLink(info.phone)} target="_blank" rel="noreferrer">
               <Icon name="chat" size={20} />
               <span>
@@ -331,7 +336,7 @@ export function ContactPage() {
               </span>
             </a>
           )}
-          {info.email && (
+          {info?.email && (
             <a className="site-contact" href={`mailto:${info.email}`}>
               <Icon name="mail" size={20} />
               <span>
@@ -340,9 +345,30 @@ export function ContactPage() {
               </span>
             </a>
           )}
-        </div>
-      )}
-      <JoinForm />
+          <h2>What happens next</h2>
+          <ol className="site-next">
+            <li>
+              <span>
+                <strong>We call you</strong>within one working day, on the number you give.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>We set it up together</strong>your price list, your shops and your staff.
+              </span>
+            </li>
+            <li>
+              <span>
+                <strong>Your shops start ordering</strong>with the access code you send them.
+              </span>
+            </li>
+          </ol>
+          <p className="site-signin">
+            Already using OrderLion? <Link to="/login">Dealer sign in</Link> · <a href={SHOP_URL}>Shop app</a>
+          </p>
+        </aside>
+        <JoinForm />
+      </div>
     </Page>
   );
 }

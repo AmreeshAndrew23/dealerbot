@@ -297,3 +297,8 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 .mark-img { width: 100%; height: 100%; display: block; border-radius: inherit; }
 :is(.logo, .brand-mark, .site-mark, .admin-mark):has(> .mark-img) { background: none !important; box-shadow: none !important; padding: 0; overflow: hidden; }
 .admin-mark { width: 28px; height: 28px; border-radius: 8px; flex: none; }
+
+/* Dealer page: show what is filled in, list what is missing on one line */
+.details-missing { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft, rgba(221, 154, 6, .12)); color: var(--muted); font-size: 13.5px; }
+.details-missing strong { color: var(--ink); font-weight: 650; }
+.chart-empty { margin: 6px 0 0; padding: 18px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); text-align: center; font-size: 14px; }

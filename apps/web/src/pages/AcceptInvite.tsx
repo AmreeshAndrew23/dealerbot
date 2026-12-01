@@ -5,7 +5,7 @@ import { api, ApiError, type Me, type Role } from "../api";
 
 const ROLE_TEXT: Record<Role, string> = {
   OWNER: "Owner: full access including users and settings",
-  OPERATOR: "Operator: review orders, approve, and reply to retailers",
+  OPERATOR: "Operator: review orders, approve, and reply to shops",
   VIEWER: "Viewer: read-only access",
 };
 

@@ -24,7 +24,15 @@ export function ConversationsPage() {
     <div className={`conv${id ? " has-selection" : ""}`}>
       <ConversationList selectedId={id} />
       <section className="thread-pane" style={{ minWidth: 0, height: "100%" }}>
-        {id ? <Thread key={id} id={id} /> : <div className="empty" style={{ marginTop: 80 }}>Select a conversation to read it.</div>}
+        {id ? <Thread key={id} id={id} /> : (
+          <div className="detail-empty">
+            <span className="detail-empty-icon" aria-hidden="true">
+              <Icon name="chat" size={26} />
+            </span>
+            <strong>Pick a chat on the left</strong>
+            <p>Every message a shop sends in the app shows here. The assistant answers first; take over any time to reply yourself.</p>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -77,7 +85,7 @@ function ConversationList({ selectedId }: { selectedId?: string }) {
         {list.isPending && <div className="empty">Loading…</div>}
         {list.error && <div className="empty">Could not load conversations.</div>}
         {list.data?.items.length === 0 && (
-          <div className="empty">{debounced || filter !== "ALL" ? "No conversations match." : "No messages yet. They appear here when retailers write in the customer app or on WhatsApp."}</div>
+          <div className="empty">{debounced || filter !== "ALL" ? "No conversations match." : "No messages yet. They appear here when shops write in the shop app."}</div>
         )}
         {list.data?.items.map((c) => (
           <Link key={c.id} to={`/conversations/${c.id}`} className={`conv-item${c.id === selectedId ? " active" : ""}`}>
@@ -166,7 +174,7 @@ function Bubble({ m }: { m: ThreadItem }) {
     <div className={`bubble ${out ? "out" : "in"}${blocked ? " blocked" : ""}`}>
       {originLabel && <div className="origin">{originLabel}</div>}
       {m.media_url && (m.media_mime_type ?? "").startsWith("audio/") && <audio controls preload="none" src={m.media_url} aria-label="Voice note" />}
-      {m.media_url && (m.media_mime_type ?? "").startsWith("image/") && <img src={m.media_url} alt="Image from retailer" loading="lazy" />}
+      {m.media_url && (m.media_mime_type ?? "").startsWith("image/") && <img src={m.media_url} alt="Image from the shop" loading="lazy" />}
       {m.media_url && m.media_mime_type === "application/pdf" && (
         <a href={m.media_url} target="_blank" rel="noreferrer">
           Open PDF
@@ -290,12 +298,12 @@ function Thread({ id }: { id: string }) {
               <strong>Needs reply: {ATTENTION_TEXT[d.needs_attention]}</strong>
               <span>
                 {d.needs_attention === "cancel_request"
-                  ? "The retailer asked to cancel their order. Cancel it on the Orders page (they are told automatically), then mark this done."
+                  ? "The shop asked to cancel their order. Cancel it on the Orders page (they are told automatically), then mark this done."
                   : d.needs_attention === "missed_message"
                     ? "This message arrived while the WhatsApp bridge was offline, so the assistant did not answer it."
                     : d.needs_attention === "handoff"
                       ? "The assistant passed this chat to staff. Take over and reply."
-                      : "The assistant told the retailer that the team will answer. Take over and reply."}{" "}
+                      : "The assistant told the shop that the team will answer. Take over and reply."}{" "}
                 Replying clears this.
               </span>
               {canReply && (
@@ -307,7 +315,7 @@ function Thread({ id }: { id: string }) {
           )}
           {d.draft && (
             <div className="banner info">
-              <strong>Not yet confirmed by the retailer</strong>
+              <strong>Not yet confirmed by the shop</strong>
               <span>
                 {d.draft.lines.map((l) => `${l.qty} ${l.unit.toLowerCase()} ${l.name}`).join(" · ")} · total{" "}
                 {rupees(d.draft.lines.reduce((t, l) => t + Number(l.amount), 0).toFixed(2))}. These items stay in their order when you hand the chat back.

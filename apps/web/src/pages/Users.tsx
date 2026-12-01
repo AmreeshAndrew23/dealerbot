@@ -24,7 +24,7 @@ export function UsersPage() {
 
   return (
     <div className="page">
-      <h1>Users</h1>
+      <h1>Staff</h1>
       <p className="sub">People who can use the dashboard for {me.tenant?.name}.</p>
 
       <InviteForm onInvited={refresh} />
@@ -111,13 +111,29 @@ export function UsersPage() {
 
       {data.data && data.data.invitations.length > 0 && (
         <>
-          <h2 style={{ fontSize: 15, margin: "24px 0 8px" }}>Pending invitations</h2>
+          <h2 className="section-title">Pending invitations</h2>
           <div className="card">
             <table className="table stack">
+              <colgroup>
+                <col style={{ width: "38%" }} />
+                <col style={{ width: "20%" }} />
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "24%" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Link expires</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
               <tbody>
                 {data.data.invitations.map((i) => (
                   <tr key={i.id}>
-                    <td style={{ width: "50%" }}>{i.email}</td>
+                    <td>{i.email}</td>
                     <td>{ROLES.find((r) => r.value === i.role)?.label}</td>
                     <td className="cell-sub">Expires {fmtFull(i.expires_at)}</td>
                     <td>

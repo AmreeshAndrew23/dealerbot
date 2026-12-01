@@ -271,14 +271,29 @@ export function BusinessDetails({ dealer, onDone }: { dealer: DealerDetail; onDo
           </div>
         </form>
       ) : (
-        <dl className="details">
-          {rows.map(([k, val]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd className={val ? "" : "muted"}>{val || "Not added"}</dd>
-            </div>
-          ))}
-        </dl>
+        <>
+          {missing < rows.length && (
+            <dl className="details">
+              {rows
+                .filter(([, val]) => val)
+                .map(([k, val]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{val}</dd>
+                  </div>
+                ))}
+            </dl>
+          )}
+          {missing > 0 && (
+            <p className="details-missing">
+              <strong>Not added yet:</strong>{" "}
+              {rows
+                .filter(([, val]) => !val)
+                .map(([k]) => k)
+                .join(", ")}
+            </p>
+          )}
+        </>
       )}
     </section>
   );
