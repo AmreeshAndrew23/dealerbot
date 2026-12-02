@@ -26,6 +26,15 @@ importers:
 
   apps/admin:
     dependencies:
+      '@fontsource/barlow':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/barlow-condensed':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/ibm-plex-mono':
+        specifier: 5.1.1
+        version: 5.1.1
       '@tanstack/react-query':
         specifier: 5.62.8
         version: 5.62.8(react@18.3.1)
@@ -93,6 +102,15 @@ importers:
 
   apps/shop:
     dependencies:
+      '@fontsource/barlow':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/barlow-condensed':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/ibm-plex-mono':
+        specifier: 5.1.1
+        version: 5.1.1
       '@tanstack/react-query':
         specifier: 5.62.8
         version: 5.62.8(react@18.3.1)
@@ -152,6 +170,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/barlow':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/barlow-condensed':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/ibm-plex-mono':
+        specifier: 5.1.1
+        version: 5.1.1
       '@tanstack/react-query':
         specifier: 5.62.8
         version: 5.62.8(react@18.3.1)
@@ -668,6 +695,15 @@ packages:
 
   '@fastify/proxy-addr@5.1.3':
     resolution: {integrity: sha512-ptgIgB+abBNTs5lsKNvFaKMCauPaTOE6ZIjxJr3FxCLehmYQQKYGg4srwwNICR9QQlFrYw59jWAo+i9GalVCaw==}
+
+  '@fontsource/barlow-condensed@5.1.1':
+    resolution: {integrity: sha512-UaZXefUm5gzQkGq1BUHgrqfOUc05TFAbpGUgOeTjE0+FmYyKNHGI9UhYkYFcSLOmMJU71Pkkc2AcaUbxT8RZ2g==}
+
+  '@fontsource/barlow@5.1.1':
+    resolution: {integrity: sha512-41BWOY3bZg0Hc7eQkeMEFIPUIt2wkVYHhfhlV8VVVaiRBdQw5JY8NT9qpB3Z/IKZ9dQuhHzUjuQJu9ALmjEwig==}
+
+  '@fontsource/ibm-plex-mono@5.1.1':
+    resolution: {integrity: sha512-1aayqPe/ZkD3MlvqpmOHecfA3f2B8g+fAEkgvcCd3lkPP0pS1T0xG5Zmn2EsJQqr1JURtugPUH+5NqvKyfFZMQ==}
 
   '@hapi/boom@9.1.4':
     resolution: {integrity: sha512-Ls1oH8jaN1vNsqcaHVYJrKmgMcKsC1wcp8bujvXrHaAqD2iDYq3HoOwsxwo09Cuda5R5nC0o0IxlrlTuvPuzSw==}
@@ -2266,6 +2302,12 @@ snapshots:
     dependencies:
       '@fastify/forwarded': 3.1.2
       ipaddr.js: 2.5.0
+
+  '@fontsource/barlow-condensed@5.1.1': {}
+
+  '@fontsource/barlow@5.1.1': {}
+
+  '@fontsource/ibm-plex-mono@5.1.1': {}
 
   '@hapi/boom@9.1.4':
     dependencies:

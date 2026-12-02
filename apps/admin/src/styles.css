@@ -1,30 +1,38 @@
-/* App admin. Look A "Kirana green" (24 Nov 2026), same tokens as the staff dashboard. */
+/* App admin. Look "Bill Book + Shelf" (1 Dec 2026): navy ink, yellow shelf tags, condensed headings. */
 :root {
-  --bg: #f4f3ee;
-  --surface: #ffffff;
-  --surface-2: #f8f7f2;
-  --ink: #1c2420;
-  --muted: #5d6862;
-  --faint: #87918b;
-  --line: #e3e2da;
-  --brand: #0f6b4f;
+  color-scheme: light;
+  --bg: #eef1f6;
+  --surface: #fdfdfb;
+  --surface-2: #f5f7fb;
+  --ink: #14214f;
+  --muted: #5b6577;
+  --faint: #8a93a6;
+  --line: #d9e1f0;
+  --brand: #1c2f6e;
   --brand-ink: #ffffff;
-  --accent: #0f6b4f;
-  --accent-soft: #e2f0ea;
-  --hl: #e8a90c;
-  --hl-ink: #1f1a08;
-  --hl-soft: #fcf1d4;
-  --ok: #1f7a46;
-  --ok-soft: #e3f3e8;
-  --warn: #8a5a00;
-  --warn-soft: #fcf0d4;
-  --bad: #b2392c;
-  --bad-soft: #fbe8e5;
+  --accent: #1f45c2;
+  --accent-soft: #e8eeff;
+  --hl: #ffd23f;
+  --hl-ink: #14214f;
+  --hl-soft: #fff6d1;
+  --ok: #1d7f45;
+  --ok-soft: #e1f2e7;
+  --warn: #9a5b00;
+  --warn-soft: #fff2d6;
+  --bad: #d6342b;
+  --bad-soft: #fde9e7;
+  --rule: #14214f;
+  --navy: #1c2f6e;
+  --navy-muted: #b9c4e6;
+  --stamp: #c62d2d;
   --bubble-in: #ffffff;
-  --bubble-out: #dcefe5;
-  --radius: 10px;
-  --shadow: 0 1px 2px rgba(20, 30, 24, 0.06), 0 1px 3px rgba(20, 30, 24, 0.08);
-  font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
+  --bubble-out: #e8eeff;
+  --radius: 6px;
+  --shadow: 0 1px 2px rgba(20, 33, 79, 0.08), 0 1px 3px rgba(20, 33, 79, 0.06);
+  --f-ui: "Barlow", "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
+  --f-cond: "Barlow Condensed", "Barlow", "Arial Narrow", "Noto Sans Tamil", "Nirmala UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-family: var(--f-ui);
   color: var(--ink);
   background: var(--bg);
   font-size: 14px;
@@ -33,52 +41,64 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1412;
-    --surface: #171e1b;
-    --surface-2: #1c2521;
-    --ink: #e5ebe7;
-    --muted: #a0aca5;
-    --faint: #7c8982;
-    --line: #2a3530;
-    --brand: #145c45;
-    --accent: #5cc39b;
-    --accent-soft: #173027;
-    --hl: #f0b63a;
-    --hl-ink: #1f1a08;
-    --hl-soft: #33290f;
-    --ok: #74c487;
-    --ok-soft: #173123;
-    --warn: #e8b25a;
-    --warn-soft: #33270f;
-    --bad: #ef8f84;
-    --bad-soft: #3a1d1a;
-    --bubble-in: #1c2521;
-    --bubble-out: #1b3d30;
+    --bg: #0c1330;
+    --surface: #141d42;
+    --surface-2: #1a2550;
+    --ink: #e8ecfa;
+    --muted: #a3acc9;
+    --faint: #7d87a8;
+    --line: #2a3768;
+    --brand: #ffd23f;
+    --brand-ink: #14214f;
+    --accent: #9db4ff;
+    --accent-soft: #1e2b5e;
+    --hl: #ffd23f;
+    --hl-ink: #14214f;
+    --hl-soft: #3a3216;
+    --ok: #6fd39a;
+    --ok-soft: #15362a;
+    --warn: #f2bd5c;
+    --warn-soft: #3a2c12;
+    --bad: #ff7a70;
+    --bad-soft: #3d1c22;
+    --rule: #8fa2e0;
+    --navy: #0a1129;
+    --navy-muted: #9aa7d4;
+    --stamp: #ff6b61;
+    --bubble-in: #1a2550;
+    --bubble-out: #23336b;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f1412;
-  --surface: #171e1b;
-  --surface-2: #1c2521;
-  --ink: #e5ebe7;
-  --muted: #a0aca5;
-  --faint: #7c8982;
-  --line: #2a3530;
-  --brand: #145c45;
-  --accent: #5cc39b;
-  --accent-soft: #173027;
-  --hl: #f0b63a;
-  --hl-ink: #1f1a08;
-  --hl-soft: #33290f;
-  --ok: #74c487;
-  --ok-soft: #173123;
-  --warn: #e8b25a;
-  --warn-soft: #33270f;
-  --bad: #ef8f84;
-  --bad-soft: #3a1d1a;
-  --bubble-in: #1c2521;
-  --bubble-out: #1b3d30;
+  --bg: #0c1330;
+  --surface: #141d42;
+  --surface-2: #1a2550;
+  --ink: #e8ecfa;
+  --muted: #a3acc9;
+  --faint: #7d87a8;
+  --line: #2a3768;
+  --brand: #ffd23f;
+  --brand-ink: #14214f;
+  --accent: #9db4ff;
+  --accent-soft: #1e2b5e;
+  --hl: #ffd23f;
+  --hl-ink: #14214f;
+  --hl-soft: #3a3216;
+  --ok: #6fd39a;
+  --ok-soft: #15362a;
+  --warn: #f2bd5c;
+  --warn-soft: #3a2c12;
+  --bad: #ff7a70;
+  --bad-soft: #3d1c22;
+  --rule: #8fa2e0;
+  --navy: #0a1129;
+  --navy-muted: #9aa7d4;
+  --stamp: #ff6b61;
+  --bubble-in: #1a2550;
+  --bubble-out: #23336b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
 
@@ -118,7 +138,7 @@ p { margin: 0 0 10px; }
 .btn.ghost-light { background: rgba(255, 255, 255, 0.12); border-color: transparent; color: #fff; }
 .btn.ghost-light:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
 .input { width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 10px; min-height: 38px; }
-.field { display: grid; gap: 4px; margin-bottom: 14px; }
+.field { display: grid; gap: 4px; margin-bottom: 14px; align-content: start; min-width: 0; }
 .field label { font-weight: 600; font-size: 13px; }
 .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .badge.ok { background: var(--ok-soft); color: var(--ok); }
@@ -242,8 +262,8 @@ p { margin: 0 0 10px; }
 .theme-switch button[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
 
 .theme-switch.on-brand { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); justify-self: start; }
-.theme-switch.on-brand button { color: #dcefe6; }
-.theme-switch.on-brand button[aria-checked="true"] { background: #fff; color: #0f6b4f; }
+.theme-switch.on-brand button { color: #b9c4e6; }
+.theme-switch.on-brand button[aria-checked="true"] { background: #fff; color: #1c2f6e; }
 
 /* ---------- Polish (26 Nov 2026): neutral top bar, aligned numbers ---------- */
 body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
@@ -302,3 +322,40 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 .details-missing { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft, rgba(221, 154, 6, .12)); color: var(--muted); font-size: 13.5px; }
 .details-missing strong { color: var(--ink); font-weight: 650; }
 .chart-empty { margin: 6px 0 0; padding: 18px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); text-align: center; font-size: 14px; }
+
+/* ===== Bill Book + Shelf (1 Dec 2026) ===== */
+body { -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { text-wrap: balance; }
+:focus-visible { outline: 2.5px solid var(--hl); outline-offset: 2px; }
+.btn { border-radius: 5px; border-width: 2px; border-color: var(--rule); font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.btn.ghost { border-color: transparent; }
+.btn.round { border-radius: 50%; }
+.badge { border-radius: 3px; font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.input, .select, textarea { border-radius: 5px; }
+.input:focus, .select:focus, textarea:focus { outline: none; border-color: var(--rule); box-shadow: 0 0 0 3px var(--hl-soft); }
+.chip { border-radius: 4px; }
+.chip.on, .chip[aria-pressed="true"] { background: var(--hl); border-color: var(--rule); color: var(--hl-ink); }
+.theme-switch { border-radius: 5px; }
+.theme-switch button { border-radius: 3px; font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.theme-switch button[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
+.mono { font-family: var(--f-mono); }
+
+.brand { font-family: var(--f-cond); font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; font-size: 19px; }
+.pane-title, .section-h, .block-head h2, .login h1 { font-family: var(--f-cond); text-transform: uppercase; font-weight: 800; letter-spacing: 0.02em; }
+.pane-title { font-size: 28px; line-height: 1; }
+.section-h, .block-head h2 { font-size: 16px; letter-spacing: 0.07em; }
+.stat { border: 2px solid var(--rule); border-radius: 6px; }
+.table th { font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.08em; border-bottom: 2px solid var(--rule); }
+.bar-fill { background: var(--brand); }
+.nav-count, .chip-n { font-family: var(--f-mono); }
+.brand, .admin-nav button { white-space: nowrap; }
+@media (max-width: 700px) {
+  .topbar { gap: 8px; }
+  .topbar .theme-switch, .topbar .who { display: none; }
+  .brand { font-size: 17px; gap: 8px; }
+  .brand-text { display: none; }
+  .admin-nav { margin-left: 0; gap: 2px; }
+}
+.list-pane h1, .detail-pane h1, .detail-pane h2:first-child { font-family: var(--f-cond); text-transform: uppercase; font-weight: 800; letter-spacing: 0.02em; }
+.list-pane h1 { font-size: 30px; line-height: 1; }

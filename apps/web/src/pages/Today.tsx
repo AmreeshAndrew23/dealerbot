@@ -99,7 +99,7 @@ export function TodayPage() {
           <div className="kpis">
             <Link to="/orders" className={`kpi${t.review.count ? " hot" : ""}`}>
               <span className="kpi-n">{t.review.count}</span>
-              <span className="kpi-l">order{t.review.count === 1 ? "" : "s"} to review</span>
+              <span className="kpi-l">order{t.review.count === 1 ? "" : "s"} to check</span>
               {t.review.count > 0 && <span className="kpi-s">{rupees(t.review.total)} waiting</span>}
             </Link>
             <div className="kpi">
@@ -109,7 +109,7 @@ export function TodayPage() {
             </div>
             <div className="kpi">
               <span className="kpi-n">{t.waiting_for_tally}</span>
-              <span className="kpi-l">approved, waiting for Tally</span>
+              <span className="kpi-l">accepted, waiting for Tally</span>
             </div>
             <Link to="/retailers" className="kpi">
               <span className="kpi-n">{t.quiet.count}</span>
@@ -137,14 +137,14 @@ export function TodayPage() {
                       </div>
                     </div>
                     <Link className="btn small primary" to={`/orders/${o.id}`}>
-                      Review
+                      Check
                     </Link>
                   </li>
                 ))}
                 {t.review.count > t.review.oldest.length && (
                   <li className="todo-more">
                     <Link to="/orders">
-                      {t.review.count - t.review.oldest.length} more order{t.review.count - t.review.oldest.length === 1 ? "" : "s"} to review
+                      {t.review.count - t.review.oldest.length} more order{t.review.count - t.review.oldest.length === 1 ? "" : "s"} to check
                     </Link>
                   </li>
                 )}

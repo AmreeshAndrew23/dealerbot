@@ -68,7 +68,7 @@ function ConversationList({ selectedId }: { selectedId?: string }) {
   return (
     <div className="conv-list">
       <div className="conv-list-head">
-        <h1>Conversations</h1>
+        <h1>Chats</h1>
         <label style={{ position: "relative", display: "block" }}>
           <span className="sr-only" style={{ position: "absolute", left: -9999 }}>Search</span>
           <input className="input" placeholder="Search shop, name or phone" value={search} onChange={(e) => setSearch(e.target.value)} />

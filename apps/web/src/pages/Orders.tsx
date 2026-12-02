@@ -1,27 +1,34 @@
-import { useEffect, useRef, useState } from "react";
+// The live order desk (1 Dec 2026, "Bill Book + Shelf"): shelf-tag numbers on top, then three
+// columns — the queue of order slips with waiting timers, the open order as a ruled order sheet,
+// and the live activity feed with who is online. Keys: A accept, R reject, J/K next/previous,
+// P print, ? help. Decisions still go through approve / reject / cancel with If-Match and
+// Idempotency-Key; order steps end at "Accepted" (nothing about dispatch or delivery).
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type OrderDetail, type OrderStatus, type OrderSummary } from "../api";
-import { useCan } from "../auth";
-import { fmtFull, fmtPhone, fmtRelativeDay } from "../format";
+import { useCan, useMe } from "../auth";
+import { fmtFull, fmtPhone, fmtRelativeDay, fmtTime } from "../format";
 import { Icon } from "../icons";
 import { useWide } from "../hooks";
+import { faceColour, firstInitial, fmtWait, useLive, useNow, usePresence, waitTone, type ActivityEvent, type OrderStats } from "../live";
 
 const STATUS: Record<OrderStatus, { label: string; tone: string }> = {
-  READY_FOR_REVIEW: { label: "To review", tone: "human" },
-  APPROVED: { label: "Approved · waiting for Tally", tone: "bot" },
+  READY_FOR_REVIEW: { label: "To check", tone: "human" },
+  APPROVED: { label: "Accepted · waiting for Tally", tone: "ok" },
   EXPORTING: { label: "Sending to Tally", tone: "bot" },
-  EXPORTED: { label: "Created in Tally", tone: "ok" },
+  EXPORTED: { label: "In Tally", tone: "ok" },
   EXPORT_UNCERTAIN: { label: "Checking Tally", tone: "human" },
   EXPORT_FAILED: { label: "Tally rejected", tone: "bad" },
   REJECTED: { label: "Rejected", tone: "bad" },
   CANCELLED: { label: "Cancelled", tone: "neutral" },
   EXPIRED: { label: "Expired", tone: "neutral" },
 };
+const ACCEPTED: OrderStatus[] = ["APPROVED", "EXPORTING", "EXPORT_UNCERTAIN", "EXPORT_FAILED", "EXPORTED"];
 
 const TABS = [
-  { key: "review", label: "To review", statuses: ["READY_FOR_REVIEW"] },
-  { key: "approved", label: "Approved", statuses: ["APPROVED", "EXPORTING", "EXPORT_UNCERTAIN", "EXPORT_FAILED", "EXPORTED"] },
+  { key: "review", label: "To check", statuses: ["READY_FOR_REVIEW"] },
+  { key: "approved", label: "Accepted", statuses: ACCEPTED as string[] },
   { key: "closed", label: "Closed", statuses: ["REJECTED", "CANCELLED", "EXPIRED"] },
   { key: "all", label: "All", statuses: [] as string[] },
 ] as const;
@@ -31,11 +38,16 @@ const UNIT: Record<string, string> = { CASE: "case", BOX: "box", PCS: "pcs", BUN
 const unit = (u: string) => UNIT[u] ?? u.toLowerCase();
 const num = (s: string) => String(Number(s));
 export const rupees = (v: string) => "₹" + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rupeesRound = (v: string) => "₹" + Math.round(Number(v)).toLocaleString("en-IN");
+/** "ORD-001042" → "1042": the big number on a slip; the full number stays in small type. */
+const shortNo = (n: string) => String(Number(n.replace(/\D/g, "")) || n);
+const CHANNEL: Record<string, string> = { app: "app", whatsapp: "WhatsApp", whatsapp_test: "WhatsApp test", terminal: "test" };
+const since = (o: { confirmed_at: string | null; created_at: string }) => Date.parse(o.confirmed_at ?? o.created_at);
 
 const ACTION_TEXT: Record<string, string> = {
-  "order.confirmed_by_retailer": "Shop confirmed the order",
+  "order.confirmed_by_retailer": "Shop sent the order",
   "order.changed_by_retailer": "Shop changed the order (new version)",
-  "order.approved": "Approved",
+  "order.approved": "Accepted",
   "order.rejected": "Rejected",
   "order.cancelled": "Cancelled",
 };
@@ -45,42 +57,99 @@ export function StatusBadge({ s }: { s: OrderStatus }) {
   return <span className={`badge ${st.tone}`}>{st.label}</span>;
 }
 
+/** True while the person types in a field: keyboard shortcuts stay out of the way. */
+const typing = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+};
+
 export function OrdersPage() {
   const { id } = useParams();
+  const me = useMe();
+  const nav = useNavigate();
+  const wide = useWide();
+  const now = useNow(1000);
   const [tab, setTab] = useState<TabKey>("review");
+  const [help, setHelp] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  // Search: shop name or order number, sent to the server after a short pause in typing.
+  const [search, setSearch] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const t = window.setTimeout(() => setQ(search.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [search]);
+  const searchBox = useRef<HTMLInputElement>(null);
+  // Shop groups the person folded away (by shop key), outside "To check".
+  const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const statuses = TABS.find((t) => t.key === tab)!.statuses;
   const params = new URLSearchParams({ limit: "100" });
   if (statuses.length) params.set("status", statuses.join(","));
+  if (q) params.set("q", q);
   const list = useQuery({
-    queryKey: ["orders", tab],
+    queryKey: ["orders", tab, q],
     queryFn: () => api<{ orders: OrderSummary[]; counts: Record<string, number>; next_cursor: string | null }>(`/v1/orders?${params}`),
-    refetchInterval: 5_000,
+    refetchInterval: 30_000,
     placeholderData: keepPreviousData,
   });
+  const stats = useQuery({ queryKey: ["orders-stats"], queryFn: () => api<OrderStats>("/v1/orders/stats"), refetchInterval: 60_000 });
+  const presence = usePresence();
   const counts = list.data?.counts ?? {};
   const countOf = (t: (typeof TABS)[number]) => (t.statuses.length ? t.statuses.reduce((n, s) => n + (counts[s] ?? 0), 0) : Object.values(counts).reduce((a, b) => a + b, 0));
-  const orders = list.data?.orders ?? [];
-  const nav = useNavigate();
-  const wide = useWide();
-  const [toast, setToast] = useState<string | null>(null);
+  // To check: one queue, the order waiting longest first. Other lists: grouped by shop, the shop
+  // with the newest order first, newest order first inside each shop.
+  const grouped = tab !== "review";
+  const groups = useMemo(() => {
+    const rows = [...(list.data?.orders ?? [])];
+    if (!grouped) return [{ key: "", name: "", area: null as string | null, orders: rows.sort((a, b) => since(a) - since(b)) }];
+    const by = new Map<string, { key: string; name: string; area: string | null; orders: OrderSummary[] }>();
+    for (const o of rows) {
+      const key = o.retailer_name.trim().toLowerCase();
+      const g = by.get(key) ?? { key, name: o.retailer_name, area: o.shop_area ?? o.shop_city, orders: [] };
+      g.orders.push(o);
+      by.set(key, g);
+    }
+    return [...by.values()];
+  }, [list.data, grouped]);
+  // The order J / K walk through: what is on screen, top to bottom (folded shops skipped).
+  const orders = useMemo(() => groups.flatMap((g) => (grouped && folded.has(g.key) && !q ? [] : g.orders)), [groups, grouped, folded, q]);
+  const toggle = (key: string) =>
+    setFolded((f) => {
+      const n = new Set(f);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 5000);
     return () => window.clearTimeout(t);
   }, [toast]);
-  // On a computer the first order opens by itself, instead of half the screen saying "select one".
+  // On a computer the first order opens by itself.
   const first = orders[0]?.id;
   useEffect(() => {
     if (wide && !id && first) nav(`/orders/${first}`, { replace: true });
   }, [wide, id, first, nav]);
   const at = orders.findIndex((o) => o.id === id);
-  // After a decision the next order in the list opens (the decided one leaves the To review list).
   const after = at >= 0 ? (orders[at + 1] ?? orders[at - 1])?.id : undefined;
-  // J / K move down and up the list, like mail.
+
+  // J / K move through the queue, ? opens the key list, Esc closes it.
   useEffect(() => {
-    if (!wide) return;
     const on = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setHelp((h) => !h);
+        return;
+      }
+      if (e.key === "Escape") return setHelp(false);
+      if (e.key === "/") {
+        e.preventDefault();
+        searchBox.current?.focus();
+        return;
+      }
+      if (!wide) return;
       const k = e.key.toLowerCase();
       if (k !== "j" && k !== "k") return;
       const to = orders[Math.max(0, Math.min(orders.length - 1, (at < 0 ? -1 : at) + (k === "j" ? 1 : -1)))];
@@ -93,93 +162,251 @@ export function OrdersPage() {
     return () => window.removeEventListener("keydown", on);
   }, [wide, orders, at, nav]);
 
+  const viewers = (orderId: string) => (presence.data?.staff ?? []).filter((p) => p.state === "online" && p.order_id === orderId && p.id !== me.user.id);
+
+  /** One order slip. Inside a shop group the shop name is in the group header, so the slip shows when and the status. */
+  const renderSlip = (o: OrderSummary, inGroup: boolean) => {
+    const waiting = o.status === "READY_FOR_REVIEW";
+    const at = o.confirmed_at ?? o.created_at;
+    const ms = now - since(o);
+    const tone = waiting ? waitTone(ms) : "";
+    const v = viewers(o.id);
+    const status = waiting ? null : ACCEPTED.includes(o.status) ? <span className="mini-stamp">Accepted</span> : <StatusBadge s={o.status} />;
+    return (
+      <Link key={o.id} to={`/orders/${o.id}`} className={`slip${inGroup ? " in-group" : ""}${o.id === id ? " active" : ""}${waiting ? "" : " done"}`}>
+        <span className="slip-no">{shortNo(o.order_number)}</span>
+        <span className="slip-shop" title={inGroup ? fmtFull(at) : undefined}>
+          {inGroup ? `${fmtRelativeDay(at)}${fmtRelativeDay(at) === fmtTime(at) ? "" : `, ${fmtTime(at)}`}` : o.retailer_name}
+        </span>
+        {waiting ? (
+          <span className={`slip-time ${tone}`} title={`Waiting since ${fmtFull(at)}`}>
+            {fmtWait(ms)}
+          </span>
+        ) : inGroup ? (
+          <span className="slip-status">{status}</span>
+        ) : (
+          <span className="slip-time" title={fmtFull(at)}>
+            {fmtRelativeDay(at)}
+          </span>
+        )}
+        <span className="slip-meta">
+          {[inGroup ? null : (o.shop_area ?? o.shop_city), CHANNEL[o.channel] ?? o.channel, `${o.line_count} item${o.line_count === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+        </span>
+        <span className="slip-total">{rupeesRound(o.total)}</span>
+        {!waiting && !inGroup && <span className="slip-foot">{status}</span>}
+        {waiting && (
+          <span className={`slip-bar ${tone}`}>
+            <i style={{ width: `${Math.min(100, (ms / (20 * 60_000)) * 100)}%` }} />
+          </span>
+        )}
+        {v.length > 0 && (
+          <span className="slip-who" title={`${v.map((p) => p.display_name).join(", ")} looking at this`}>
+            {v.map((p) => (
+              <span key={p.id} className="face sm" style={{ background: faceColour(p.id) }}>
+                {firstInitial(p.display_name)}
+              </span>
+            ))}
+          </span>
+        )}
+      </Link>
+    );
+  };
+  const s = stats.data;
+  const oldestMs = s?.oldest_waiting_since ? now - Date.parse(s.oldest_waiting_since) : 0;
+  const avgMin = s?.avg_accept_seconds_today != null ? Math.max(1, Math.round(s.avg_accept_seconds_today / 60)) : null;
+  const avgWeek = s?.avg_accept_seconds_last_7_days != null ? Math.max(1, Math.round(s.avg_accept_seconds_last_7_days / 60)) : null;
+
   return (
-    <div className={`wb${id ? " has-selection" : ""}`}>
-      <div className="wb-list">
-        <div className="wb-list-head">
-          <h1>Orders</h1>
+    <div className={`desk${id ? " has-selection" : ""}`}>
+      <div className="desk-top">
+        <div className="desk-head">
+          <div>
+            <h1 className="page-title">Orders</h1>
+            <p>
+              {me.tenant?.name} · {new Date(now).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+            </p>
+          </div>
+          <span className="sp" />
+          <button className="btn small" onClick={() => setHelp(true)} title="Keyboard shortcuts">
+            <kbd>?</kbd> Shortcuts
+          </button>
+        </div>
+        <div className="talkers">
+          <div className="talker hot">
+            <span className="talker-l">To check now</span>
+            <span className="talker-n">{s?.to_check ?? "–"}</span>
+            <span className="talker-s">{s ? (s.to_check === 0 ? "All clear" : `${s.new_last_10_min} new in the last 10 min`) : " "}</span>
+          </div>
+          {s?.oldest_order ? (
+            <Link to={`/orders/${s.oldest_order.id}`} className={`talker${waitTone(oldestMs) === "late" ? " late very" : waitTone(oldestMs) === "mid" ? " late" : ""}`}>
+              <span className="talker-l">Oldest waiting</span>
+              <span className="talker-n mono">{fmtWait(oldestMs)}</span>
+              <span className="talker-s">
+                {shortNo(s.oldest_order.order_number)} · {s.oldest_order.retailer_name}
+              </span>
+            </Link>
+          ) : (
+            <div className="talker">
+              <span className="talker-l">Oldest waiting</span>
+              <span className="talker-n">–</span>
+              <span className="talker-s">Nothing waiting</span>
+            </div>
+          )}
+          <div className="talker minor">
+            <span className="talker-l">Avg time to accept</span>
+            <span className="talker-n">{avgMin != null ? `${avgMin} min` : "–"}</span>
+            <span className={`talker-s${avgMin != null && avgWeek != null && avgMin <= avgWeek ? " good" : ""}`}>
+              {avgMin == null ? "None accepted yet today" : avgWeek == null ? "Today" : avgMin <= avgWeek ? `Faster than last week (${avgWeek} min)` : `Last week ${avgWeek} min`}
+            </span>
+          </div>
+          <div className="talker">
+            <span className="talker-l">Accepted today</span>
+            <span className="talker-n">{s?.accepted_today ?? "–"}</span>
+            <span className="talker-s">{s ? `${s.shops_ordered_today} of ${s.shops_active} shops ordered` : " "}</span>
+          </div>
+          <div className="talker minor">
+            <span className="talker-l">Value today</span>
+            <span className="talker-n">{s ? rupeesRound(s.value_today) : "–"}</span>
+            <span className="talker-s">Orders sent today</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="desk-cols">
+        {/* ---- queue ---- */}
+        <div className="desk-col list">
+          <div className="pane-h">
+            <h2>Queue</h2>
+            <span className="sp" />
+            <span className="hint">
+              <kbd>J</kbd> <kbd>K</kbd> move
+            </span>
+          </div>
+          <label className="search queue-search">
+            <Icon name="search" size={16} />
+            <span className="sr-only">Search orders</span>
+            <input
+              ref={searchBox}
+              className="input"
+              type="search"
+              placeholder="Search shop or order no.   /"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                // Looking for a shop means every order of theirs, not only the ones waiting.
+                if (e.target.value.trim() && tab === "review") setTab("all");
+              }}
+              onKeyDown={(e) => e.key === "Escape" && (setSearch(""), e.currentTarget.blur())}
+            />
+          </label>
           <div className="tabs" role="tablist" aria-label="Order queue">
             {TABS.map((t) => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} title={t.key === "closed" ? "Rejected, cancelled or expired" : undefined}>
                 {t.label}
-                <span className="count">{countOf(t)}</span>
+                {t.key !== "all" && <span className="count">· {countOf(t)}</span>}
               </button>
             ))}
           </div>
-        </div>
-        <div className="wb-items">
-          {list.isPending && <div className="empty">Loading…</div>}
-          {list.error && <div className="empty">Could not load orders.</div>}
-          {list.data && orders.length === 0 && (
-            <div className="empty">{tab === "review" ? "Nothing to review. New orders appear here when shops confirm them." : "No orders here."}</div>
-          )}
-          {orders.map((o) => (
-            <Link key={o.id} to={`/orders/${o.id}`} className={`wb-item${o.id === id ? " active" : ""}`}>
-              <div className="wb-item-top">
-                <strong>
-                  {o.order_number} · {o.line_count} item{o.line_count === 1 ? "" : "s"}
-                </strong>
-                <span className="cell-sub" title={fmtFull(o.confirmed_at ?? o.created_at)}>
-                  {fmtRelativeDay(o.confirmed_at ?? o.created_at)}
-                </span>
+          <div className="queue">
+            {list.isPending && <div className="empty">Loading…</div>}
+            {list.error && <div className="empty">Could not load orders.</div>}
+            {list.data && list.data.orders.length === 0 && (
+              <div className="empty">
+                {q ? `No orders match “${q}”.` : tab === "review" ? "Nothing to check. New orders appear here the moment a shop sends one." : "No orders here."}
               </div>
-              <div className="wb-item-bottom">
-                <span className="wb-item-shop">{o.retailer_name}</span>
-                <span className="wb-item-total">
-                  {rupees(o.total)}
-                </span>
-              </div>
-              {/* In "To review" every row would say "To review": the status shows only where it differs. */}
-              {tab !== "review" && (
-                <div className="wb-item-status">
-                  <StatusBadge s={o.status} />
-                </div>
-              )}
-            </Link>
-          ))}
-        </div>
-      </div>
-      <section className="wb-detail">
-        {toast && (
-          <div className="toast" role="status">
-            {toast}
+            )}
+            {grouped
+              ? groups.map((g) => {
+                  const open = !folded.has(g.key) || !!q;
+                  const waitingN = g.orders.filter((o) => o.status === "READY_FOR_REVIEW").length;
+                  const value = g.orders.reduce((n, o) => n + Number(o.total), 0);
+                  return (
+                    <section key={g.key} className={`shop-group${open ? " open" : ""}`}>
+                      <button type="button" className="shop-group-head" aria-expanded={open} onClick={() => toggle(g.key)}>
+                        <span className="shop-group-chev" aria-hidden="true">
+                          <Icon name="chevron" size={14} />
+                        </span>
+                        <span className="shop-group-name">
+                          {g.name}
+                          {g.area && <small>{g.area}</small>}
+                        </span>
+                        {waitingN > 0 && <span className="badge human">{waitingN} to check</span>}
+                        <span className="shop-group-sum">
+                          {g.orders.length} order{g.orders.length === 1 ? "" : "s"}
+                          <b>{rupeesRound(String(value))}</b>
+                        </span>
+                      </button>
+                      {open && <div className="shop-group-list">{g.orders.map((o) => renderSlip(o, true))}</div>}
+                    </section>
+                  );
+                })
+              : groups[0]!.orders.map((o) => renderSlip(o, false))}
           </div>
-        )}
-        {id ? (
-          <OrderReview
-            key={id}
-            id={id}
-            keys={wide}
-            onDecided={(msg) => {
-              setToast(msg);
-              void list.refetch();
-              nav(after ? `/orders/${after}` : "/orders", { replace: true });
-            }}
-          />
-        ) : (
-          <div className="detail-empty">
-            <span className="detail-empty-icon" aria-hidden="true">
-              <Icon name="orders" size={26} />
-            </span>
-            {list.data && orders.length === 0 ? (
-              <>
-                <strong>No orders in this list</strong>
-                <p>Orders that shops confirm in the app arrive under To review. You approve each one before it goes further.</p>
-              </>
-            ) : (
-              <>
-                <strong>Pick an order</strong>
-                <p>Choose an order on the left to see its lines, check the prices and approve it.</p>
-              </>
+        </div>
+
+        {/* ---- order sheet ---- */}
+        <div className="desk-col sheet-col">
+          <div className="pane-h">
+            <h2>Order sheet</h2>
+            <span className="sp" />
+            {at >= 0 && tab === "review" && (
+              <span className="hint">
+                {at + 1} of {orders.length} to check
+              </span>
             )}
           </div>
-        )}
-      </section>
+          <div className="sheet-wrap" style={{ position: "relative" }}>
+            {toast && (
+              <div className="toast" role="status">
+                {toast}
+              </div>
+            )}
+            {id ? (
+              <OrderSheet
+                key={id}
+                id={id}
+                keys={wide && !help}
+                now={now}
+                viewers={viewers(id).map((p) => ({ id: p.id, name: p.display_name }))}
+                onDecided={(msg) => {
+                  setToast(msg);
+                  void list.refetch();
+                  nav(after ? `/orders/${after}` : "/orders", { replace: true });
+                }}
+              />
+            ) : (
+              <div className="detail-empty">
+                <span className="detail-empty-icon" aria-hidden="true">
+                  <Icon name="orders" size={26} />
+                </span>
+                {list.data && orders.length === 0 ? (
+                  <>
+                    <strong>No orders in this list</strong>
+                    <p>Orders that shops send arrive under To check. You accept each one before it goes further.</p>
+                  </>
+                ) : (
+                  <>
+                    <strong>Pick an order</strong>
+                    <p>Choose a slip on the left to see its lines, check the prices and accept it.</p>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ---- activity + staff online ---- */}
+        <div className="desk-col side">
+          <ActivityFeed />
+        </div>
+      </div>
+
+      {help && <KeyHelp onClose={() => setHelp(false)} />}
     </div>
   );
 }
 
-// ---- one order ---------------------------------------------------------------------------------
+// ---- one order as a ruled sheet -------------------------------------------------------------------
 
 type Pending = { kind: "reject" | "cancel" } | null;
 
@@ -188,28 +415,26 @@ const REASONS = {
   cancel: ["Cancelled as you asked", "Out of stock", "Entered by mistake"],
 };
 
-/** True while the person types in a field: keyboard shortcuts stay out of the way. */
-const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
-};
-
-function OrderReview({ id, keys, onDecided }: { id: string; keys: boolean; onDecided: (message: string) => void }) {
+function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: boolean; now: number; viewers: Array<{ id: string; name: string }>; onDecided: (message: string) => void }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const canDecide = useCan("orders.approve");
-  const q = useQuery({ queryKey: ["order", id], queryFn: () => api<OrderDetail>(`/v1/orders/${id}`), refetchInterval: 10_000 });
+  const q = useQuery({ queryKey: ["order", id], queryFn: () => api<OrderDetail>(`/v1/orders/${id}`), refetchInterval: 30_000 });
   const o = q.data;
   const [acked, setAcked] = useState<string[]>([]);
   const [pending, setPending] = useState<Pending>(null);
   const [reason, setReason] = useState("");
-  // A approves (when the checks allow it), R starts a rejection.
   const shortcuts = useRef<{ approve: (() => void) | null; reject: (() => void) | null } | null>(null);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || typing(e) || !shortcuts.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
       const k = e.key.toLowerCase();
-      const run = k === "a" ? shortcuts.current.approve : k === "r" ? shortcuts.current.reject : null;
+      if (k === "p" && shortcuts.current) {
+        e.preventDefault();
+        window.print();
+        return;
+      }
+      const run = !shortcuts.current ? null : k === "a" ? shortcuts.current.approve : k === "r" ? shortcuts.current.reject : null;
       if (run) {
         e.preventDefault();
         run();
@@ -221,16 +446,11 @@ function OrderReview({ id, keys, onDecided }: { id: string; keys: boolean; onDec
   // One Idempotency-Key per decision attempt: a retry after a network error reuses it.
   const key = useRef<string | null>(null);
   const keyFor = () => (key.current ??= crypto.randomUUID());
-  useEffect(() => {
-    setAcked([]);
-    setPending(null);
-    setReason("");
-    key.current = null;
-  }, [id]);
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["order", id] });
     void qc.invalidateQueries({ queryKey: ["orders"] });
+    void qc.invalidateQueries({ queryKey: ["orders-stats"] });
   };
   const onError = (e: Error) => {
     if (e instanceof ApiError && e.code === "ORDER_VERSION_CONFLICT") {
@@ -248,7 +468,7 @@ function OrderReview({ id, keys, onDecided }: { id: string; keys: boolean; onDec
     onSuccess: (r) => {
       key.current = null;
       refresh();
-      onDecided(`${o!.order_number} approved. Queued for Tally as ${r.export_reference}.`);
+      onDecided(`${o!.order_number} accepted. Queued for Tally as ${r.export_reference}.`);
     },
     onError,
   });
@@ -274,213 +494,474 @@ function OrderReview({ id, keys, onDecided }: { id: string; keys: boolean; onDec
   const canApprove = canDecide && o.allowed.includes("approve");
   const ready = blockers.length === 0 && warnings.every((w) => acked.includes(w.code));
   const err = approve.error ?? decide.error;
-  shortcuts.current = keys && !pending ? { approve: canApprove && ready && !approve.isPending ? () => approve.mutate() : null, reject: o.allowed.includes("reject") ? () => setPending({ kind: "reject" }) : null } : null;
+  shortcuts.current = keys && !pending ? { approve: canApprove && ready && !approve.isPending ? () => approve.mutate() : null, reject: canDecide && o.allowed.includes("reject") ? () => setPending({ kind: "reject" }) : null } : null;
   const pieces = o.lines.reduce((n, l) => n + Number(l.base_quantity), 0);
+  const waiting = o.status === "READY_FOR_REVIEW";
+  const ms = now - since(o);
+  const tone = waitTone(ms);
+  const accepted = ACCEPTED.includes(o.status);
+  const changed = o.history.filter((h) => h.action === "order.changed_by_retailer").pop();
 
   return (
-    <div className="review-pane">
-      <div className="review-head">
+    <article className="sheet" aria-label={`Order ${o.order_number}`}>
+      {accepted && (
+        <span className="sheet-stamp">
+          Accepted
+          <small>
+            {(o.review.reviewed_by_name ?? "staff").toUpperCase()}
+            {o.review.reviewed_at ? ` · ${fmtTime(o.review.reviewed_at)}` : ""}
+          </small>
+        </span>
+      )}
+      {(o.status === "REJECTED" || o.status === "CANCELLED") && <span className="sheet-stamp bad">{o.status === "REJECTED" ? "Rejected" : "Cancelled"}</span>}
+
+      <div className="sheet-top">
         <button className="btn small back" onClick={() => nav("/orders")} aria-label="Back to orders">
           <Icon name="back" size={18} />
         </button>
-        <div className="who">
-          <div className="title">
-            {o.order_number} <StatusBadge s={o.status} />
-          </div>
-          <div className="cell-sub">
-            {o.retailer_name}
-            {o.contact_phone ? ` · ${fmtPhone(o.contact_phone)}` : ""} · {o.channel === "terminal" ? "terminal test" : o.channel === "whatsapp_test" ? "WhatsApp test" : o.channel === "app" ? "customer app" : "WhatsApp"} · v{o.current_version}
-          </div>
+        <div className="sheet-no">
+          <small>{o.order_number}</small>
+          {shortNo(o.order_number)}
         </div>
-      </div>
-
-      <div className="review-body">
-        {o.status === "APPROVED" && o.export_job && (
-          <div className="banner info">
-            <div>
-              <strong>Waiting for Tally.</strong> Approved by {o.review.reviewed_by_name ?? "staff"}
-              {o.review.reviewed_at ? ` on ${fmtFull(o.review.reviewed_at)}` : ""}. Tally reference <code>{o.export_job.external_reference}</code>, export{" "}
-              {o.export_job.state.toLowerCase()}. It is created in Tally once the connector is installed.
-            </div>
-          </div>
-        )}
-        {(o.status === "REJECTED" || o.status === "CANCELLED") && (
-          <div className="banner bad">
-            <div>
-              <strong>{o.status === "REJECTED" ? "Rejected" : "Cancelled"}</strong> by {o.review.reviewed_by_name ?? "staff"}
-              {o.review.reviewed_at ? ` on ${fmtFull(o.review.reviewed_at)}` : ""}. Reason: {o.review.status_reason}
-            </div>
-          </div>
-        )}
-
-        {o.status === "READY_FOR_REVIEW" && (
-          <div className="card card-pad checks">
-            <h2>Checks before approval</h2>
-            {blockers.length === 0 && warnings.length === 0 && <p className="check ok">✓ Products, packs and prices match today's catalogue.</p>}
-            {blockers.map((c, i) => (
-              <p key={`b${i}`} className="check bad">
-                ✕ {c.line_no ? <strong>Line {c.line_no}: </strong> : null}
-                {c.message}
-              </p>
-            ))}
-            {blockers.length === 0 && warnings.length > 0 && <p className="check ok">✓ Products, packs and prices match today's catalogue.</p>}
-            {warnings.map((c) => (
-              <label key={c.code} className="check warn">
-                <input
-                  type="checkbox"
-                  checked={acked.includes(c.code)}
-                  disabled={!canApprove}
-                  onChange={(e) => setAcked(e.target.checked ? [...acked, c.code] : acked.filter((x) => x !== c.code))}
-                />
-                <span>
-                  {c.message} <span className="cell-sub">(tick to confirm you checked)</span>
-                </span>
-              </label>
-            ))}
-            {infos.map((c) => (
-              <p key={c.code} className="check info">
-                ℹ {c.message}
-              </p>
-            ))}
-            {blockers.some((b) => b.code === "PRICE_CHANGED") && (
-              <p className="hint">A price changed after the shop confirmed, so they must agree to the new total. Reject with "Price needs checking" and ask them to order again.</p>
-            )}
-          </div>
-        )}
-
-        <div className="card">
-          <table className="table stack bill-lines">
-            <colgroup>
-              <col style={{ width: "6%" }} />
-              <col />
-              <col style={{ width: "22%" }} />
-              <col style={{ width: "16%" }} />
-              <col style={{ width: "17%" }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Product</th>
-                <th>Quantity</th>
-                <th className="num">Rate</th>
-                <th className="num">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {o.lines.map((l) => (
-                <tr key={l.line_no} className={blockers.some((b) => b.line_no === l.line_no) ? "row-flag" : undefined}>
-                  <td className="cell-sub">{l.line_no}</td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{l.name}</div>
-                    <div className="cell-sub">{l.sku_code}</div>
-                  </td>
-                  <td>
-                    {num(l.quantity)} {unit(l.unit)}
-                    {l.unit !== l.base_unit && (
-                      <div className="cell-sub">
-                        {num(l.base_quantity)} {unit(l.base_unit)}
-                      </div>
-                    )}
-                  </td>
-                  <td className="num">
-                    <span className="stack-label">Rate </span>
-                    {rupees(l.unit_price)}/{unit(l.base_unit)}
-                  </td>
-                  <td className="num" style={{ fontWeight: 600 }}>
-                    <span className="stack-label">Amount </span>
-                    {rupees(l.amount)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="bill-total">
-            <span className="cell-sub">
-              {o.lines.length} item{o.lines.length === 1 ? "" : "s"} · {pieces} pieces
-            </span>
-            <strong>Total {rupees(o.total)}</strong>
-          </div>
-        </div>
-
-        {o.confirmation?.evidence && (
-          <p className="hint">
-            Retailer confirmed with “{o.confirmation.evidence}” on {fmtFull(o.confirmation.confirmed_at)}.
+        <div className="sheet-shop">
+          <h3>{o.retailer_name}</h3>
+          <p>
+            {[o.shop_area, o.shop_city].filter(Boolean).join(", ")}
+            {o.contact_phone ? `${o.shop_area || o.shop_city ? " · " : ""}${fmtPhone(o.contact_phone)}` : ""}
           </p>
-        )}
-
-        <div className="card card-pad">
-          <h2 className="section-title">History</h2>
-          <ol className="timeline">
-            {o.history.map((h, i) => (
-              <li key={i}>
-                <span className="when">{fmtFull(h.at)}</span>
-                <span>
-                  <strong>{ACTION_TEXT[h.action] ?? h.action}</strong>
-                  {h.by ? ` · ${h.by}` : ""}
-                  {typeof h.details.reason === "string" ? ` · “${h.details.reason}”` : ""}
-                  {typeof h.details.export_reference === "string" ? ` · ${h.details.export_reference}` : ""}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <p>
+            Sent from the {CHANNEL[o.channel] ?? o.channel} {o.confirmed_at ? `at ${fmtTime(o.confirmed_at)}, ${fmtRelativeDay(o.confirmed_at) === fmtTime(o.confirmed_at) ? "today" : fmtRelativeDay(o.confirmed_at)}` : ""} · version {o.current_version}
+          </p>
         </div>
+        {waiting && (
+          <div className={`timer ${tone}`} title={`Waiting since ${fmtFull(o.confirmed_at ?? o.created_at)}`}>
+            <strong>{fmtWait(ms)}</strong>
+            <small>Waiting</small>
+          </div>
+        )}
+        {!waiting && !accepted && o.status !== "REJECTED" && o.status !== "CANCELLED" && <StatusBadge s={o.status} />}
       </div>
 
-      {canDecide && o.allowed.length > 0 && (
-        <div className="review-actions">
-          {err && <p className="error-text">{err instanceof ApiError ? errorText(err) : "Could not save. Try again."}</p>}
-          {pending ? (
-            <div className="decide">
-              <div className="chips">
-                {REASONS[pending.kind].map((r) => (
-                  <button key={r} type="button" className={`chip${reason === r ? " on" : ""}`} onClick={() => setReason(r)}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-              <textarea className="textarea" rows={2} placeholder={`Reason to ${pending.kind} (shown in the order history)`} value={reason} onChange={(e) => setReason(e.target.value)} />
-              <span className="hint">The shop is told this order was {pending.kind === "reject" ? "not accepted" : "cancelled"} and sees this reason, so write it for them.</span>
-              <div className="row-actions">
-                <button className="btn" onClick={() => setPending(null)}>
-                  Back
-                </button>
-                <button className="btn danger" disabled={reason.trim().length < 3 || decide.isPending} onClick={() => decide.mutate(pending.kind)}>
-                  {pending.kind === "reject" ? "Reject order" : "Cancel order"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="row-actions">
-              {o.allowed.includes("reject") && (
-                <button className="btn danger" onClick={() => setPending({ kind: "reject" })}>
-                  Reject
-                </button>
-              )}
-              {o.allowed.includes("cancel") && o.status === "APPROVED" && (
-                <button className="btn danger" onClick={() => setPending({ kind: "cancel" })}>
-                  Cancel order
-                </button>
-              )}
-              {keys && (canApprove || o.allowed.includes("reject")) && (
-                <span className="keys-hint" aria-hidden="true">
-                  <kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>J</kbd>/<kbd>K</kbd> next / previous
-                </span>
-              )}
-              {canApprove && (
-                <button className="btn primary" disabled={!ready || approve.isPending} onClick={() => approve.mutate()} title={ready ? "" : "Resolve the checks above first"}>
-                  {approve.isPending ? "Approving…" : `Approve ${rupees(o.total)}`}
-                </button>
-              )}
-            </div>
+      {viewers.length > 0 && (
+        <div className="viewing">
+          {viewers.map((v) => (
+            <span key={v.id} className="face sm" style={{ background: faceColour(v.id) }}>
+              {firstInitial(v.name)}
+            </span>
+          ))}
+          {viewers.map((v) => v.name).join(" and ")} {viewers.length === 1 ? "is" : "are"} also looking at this order
+        </div>
+      )}
+
+      {o.status === "APPROVED" && o.export_job && (
+        <div className="banner info" style={{ marginTop: 12 }}>
+          <div>
+            Waiting for Tally as <code>{o.export_job.external_reference}</code>. It is created in Tally once the connector is installed.
+          </div>
+        </div>
+      )}
+      {(o.status === "REJECTED" || o.status === "CANCELLED") && (
+        <div className="banner bad" style={{ marginTop: 12 }}>
+          <div>
+            <strong>{o.status === "REJECTED" ? "Rejected" : "Cancelled"}</strong> by {o.review.reviewed_by_name ?? "staff"}
+            {o.review.reviewed_at ? ` on ${fmtFull(o.review.reviewed_at)}` : ""}. Reason: {o.review.status_reason}
+          </div>
+        </div>
+      )}
+
+      {waiting && (blockers.length > 0 || warnings.length > 0 || infos.length > 0) && (
+        <div className="checks">
+          {blockers.map((c, i) => (
+            <p key={`b${i}`} className="check bad">
+              ✕ {c.line_no ? <strong>Line {c.line_no}: </strong> : null}
+              {c.message}
+            </p>
+          ))}
+          {warnings.map((c) => (
+            <label key={c.code} className="check warn">
+              <input type="checkbox" checked={acked.includes(c.code)} disabled={!canApprove} onChange={(e) => setAcked(e.target.checked ? [...acked, c.code] : acked.filter((x) => x !== c.code))} />
+              <span>
+                {c.message} <span className="cell-sub">(tick to confirm you checked)</span>
+              </span>
+            </label>
+          ))}
+          {infos.map((c) => (
+            <p key={c.code} className="check info">
+              ℹ {c.message}
+            </p>
+          ))}
+          {blockers.some((b) => b.code === "PRICE_CHANGED") && (
+            <p className="hint">A price changed after the shop sent the order, so they must agree to the new total. Reject with "Price has changed" and ask them to order again.</p>
           )}
         </div>
       )}
-    </div>
+
+      <table className="lines">
+        <colgroup>
+          <col />
+          <col style={{ width: "19%" }} />
+          <col className="hide-phone" style={{ width: "17%" }} />
+          <col style={{ width: "19%" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th className="r">Qty</th>
+            <th className="r hide-phone">Rate</th>
+            <th className="r">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {o.lines.map((l) => (
+            <tr key={l.line_no} className={blockers.some((b) => b.line_no === l.line_no) ? "flag" : undefined}>
+              <td>
+                <div className="name">{l.name}</div>
+                <div className="sku">{l.sku_code}</div>
+              </td>
+              <td className="r">
+                {num(l.quantity)} {unit(l.unit)}
+                {l.unit !== l.base_unit && (
+                  <div className="base">
+                    {num(l.base_quantity)} {unit(l.base_unit)}
+                  </div>
+                )}
+              </td>
+              <td className="r hide-phone">
+                {Number(l.unit_price).toFixed(2)}
+                <div className="base">/{unit(l.base_unit)}</div>
+              </td>
+              <td className="r">{Number(l.amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="totals">
+        <span>
+          {o.lines.length} item{o.lines.length === 1 ? "" : "s"} · {pieces} pieces
+        </span>
+        <b>{rupees(o.total)}</b>
+      </div>
+
+      {changed && waiting && <p className="sheet-note">✎ The shop changed this order at {fmtTime(changed.at)}; this is the new version.</p>}
+      {o.confirmation?.evidence && (
+        <p className="sheet-note">
+          The shop confirmed with “{o.confirmation.evidence}” on {fmtFull(o.confirmation.confirmed_at)}.
+        </p>
+      )}
+
+      {err && <p className="error-text">{err instanceof ApiError ? errorText(err) : "Could not save. Try again."}</p>}
+      {canDecide && pending ? (
+        <div className="decide">
+          <div className="chips">
+            {REASONS[pending.kind].map((r) => (
+              <button key={r} type="button" className={`chip${reason === r ? " on" : ""}`} onClick={() => setReason(r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+          <textarea className="textarea" rows={2} placeholder={`Reason to ${pending.kind} (the shop sees this)`} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+          <span className="hint">The shop is told this order was {pending.kind === "reject" ? "not accepted" : "cancelled"} and sees this reason, so write it for them.</span>
+          <div className="row-actions">
+            <button className="btn" onClick={() => setPending(null)}>
+              Back
+            </button>
+            <button className="btn danger" disabled={reason.trim().length < 3 || decide.isPending} onClick={() => decide.mutate(pending.kind)}>
+              {pending.kind === "reject" ? "Reject order" : "Cancel order"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="sheet-actions">
+          {canApprove && (
+            <button className="btn primary" disabled={!ready || approve.isPending} onClick={() => approve.mutate()} title={ready ? "" : "Tick or resolve the checks above first"}>
+              <Icon name="check" size={17} />
+              {approve.isPending ? "Accepting…" : "Accept order"}
+              {keys && <kbd>A</kbd>}
+            </button>
+          )}
+          {canDecide && o.allowed.includes("reject") && (
+            <button className="btn" onClick={() => setPending({ kind: "reject" })}>
+              Reject
+              {keys && <kbd>R</kbd>}
+            </button>
+          )}
+          {canDecide && o.allowed.includes("cancel") && o.status === "APPROVED" && (
+            <button className="btn danger" onClick={() => setPending({ kind: "cancel" })}>
+              Cancel order
+            </button>
+          )}
+          {o.conversation_id && (
+            <Link className="btn" to={`/conversations/${o.conversation_id}`}>
+              <Icon name="chat" size={16} />
+              Chat
+            </Link>
+          )}
+          <span className="sp" />
+          <button className="btn" onClick={() => window.print()}>
+            Print slip
+          </button>
+        </div>
+      )}
+      {keys && (
+        <div className="keys" aria-hidden="true">
+          {canApprove && (
+            <span>
+              <kbd>A</kbd> accept
+            </span>
+          )}
+          {canDecide && (
+            <span>
+              <kbd>R</kbd> reject
+            </span>
+          )}
+          <span>
+            <kbd>J</kbd>/<kbd>K</kbd> next / previous
+          </span>
+          <span>
+            <kbd>P</kbd> print
+          </span>
+          <span>
+            <kbd>?</kbd> all shortcuts
+          </span>
+        </div>
+      )}
+
+      <details className="history">
+        <summary className="hint" style={{ cursor: "pointer" }}>
+          History ({o.history.length})
+        </summary>
+        <ol className="timeline" style={{ marginTop: 8 }}>
+          {o.history.map((h, i) => (
+            <li key={i}>
+              <span className="when">{fmtFull(h.at)}</span>
+              <span>
+                <strong>{ACTION_TEXT[h.action] ?? h.action}</strong>
+                {h.by ? ` · ${h.by}` : ""}
+                {typeof h.details.reason === "string" ? ` · “${h.details.reason}”` : ""}
+                {typeof h.details.export_reference === "string" ? ` · ${h.details.export_reference}` : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </article>
   );
 }
 
 function errorText(e: ApiError): string {
-  if (e.code === "ORDER_VERSION_CONFLICT") return "This order was changed by someone else. It has been reloaded; check it and try again.";
-  if (e.code === "VALIDATION_FAILED") return "This order can't be approved: " + ((e.details.blockers as Array<{ message: string }>) ?? []).map((b) => b.message).join(" ");
+  if (e.code === "ORDER_VERSION_CONFLICT") return "Someone else changed this order. It has been reloaded; check it and try again.";
+  if (e.code === "VALIDATION_FAILED") return "This order can't be accepted: " + ((e.details.blockers as Array<{ message: string }>) ?? []).map((b) => b.message).join(" ");
   return e.message;
+}
+
+// ---- activity feed and who is online --------------------------------------------------------------
+
+function ActivityFeed() {
+  const me = useMe();
+  const { connected } = useLive();
+  const presence = usePresence();
+  const feed = useQuery({ queryKey: ["activity"], queryFn: () => api<{ events: ActivityEvent[] }>("/v1/activity?limit=40"), refetchInterval: 60_000 });
+  const now = useNow(30_000);
+  const people = (presence.data?.staff ?? []).filter((p) => p.state !== "offline");
+  return (
+    <div className="feed">
+      <div className="pane-h">
+        <h2>Activity</h2>
+        <span className="sp" />
+        <span className={`live${connected ? "" : " off"}`}>{connected ? "Live" : "Offline"}</span>
+      </div>
+      <div className="feed-list">
+        {feed.isPending && <div className="empty">Loading…</div>}
+        {feed.data?.events.length === 0 && <div className="empty">Nothing yet today.</div>}
+        {feed.data?.events.map((e) => {
+          const fresh = now - Date.parse(e.at) < 2 * 60_000;
+          const body = (
+            <>
+              <span className="ev-ico" style={e.actor.type === "staff" ? { background: faceColour(e.actor.name ?? ""), color: "#fff", borderColor: "transparent" } : undefined}>
+                {e.actor.type === "staff" ? firstInitial(e.actor.name ?? "S") : e.actor.type === "shop" ? <Icon name="store" size={13} /> : <Icon name="list" size={13} />}
+              </span>
+              <span>
+                {sentence(e)}
+                <time dateTime={e.at} title={fmtFull(e.at)}>
+                  {fmtRelativeDay(e.at)}
+                  {fresh ? " · just now" : ""}
+                </time>
+              </span>
+            </>
+          );
+          return e.entity.type === "order" && e.entity.id ? (
+            <Link key={e.id} to={`/orders/${e.entity.id}`} className={`ev${fresh ? " fresh" : ""}`}>
+              {body}
+            </Link>
+          ) : (
+            <div key={e.id} className={`ev${fresh ? " fresh" : ""}`}>
+              {body}
+            </div>
+          );
+        })}
+      </div>
+      <div className="staff-online">
+        <h4>Staff online</h4>
+        {people.length === 0 && <span className="hint">Only you right now.</span>}
+        {people.map((p) => (
+          <div key={p.id} className="person">
+            <span className={`face ${p.state}`} style={{ background: faceColour(p.id) }}>
+              {firstInitial(p.display_name)}
+            </span>
+            {p.display_name}
+            {p.id === me.user.id ? " (you)" : ""}
+            <span>{p.state === "away" ? "away" : p.order_number ? `on ${shortNo(p.order_number)}` : PAGE_NAME[p.page ?? ""] ?? "online"}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const PAGE_NAME: Record<string, string> = { today: "on Today", orders: "in Orders", chats: "in Chats", catalogue: "in Products", shops: "in Shops", staff: "in Staff" };
+
+function sentence(e: ActivityEvent) {
+  const who = e.actor.name ?? "Someone";
+  const no = e.entity.label ? shortNo(e.entity.label) : "";
+  const shop = e.entity.shop;
+  const total = e.entity.total ? ` · ${rupeesRound(e.entity.total)}` : "";
+  switch (e.action) {
+    case "order.confirmed_by_retailer":
+      return (
+        <>
+          <em>{shop}</em> sent order <span className="bad">{no}</span>
+          {total}
+        </>
+      );
+    case "order.changed_by_retailer":
+      return (
+        <>
+          <em>{shop}</em> changed order {no}
+        </>
+      );
+    case "order.approved":
+      return (
+        <>
+          <em>{who}</em> <span className="good">accepted</span> {no} · {shop}
+        </>
+      );
+    case "order.rejected":
+      return (
+        <>
+          <em>{who}</em> rejected {no} · {shop}
+          {typeof e.details.reason === "string" ? ` (“${e.details.reason}”)` : ""}
+        </>
+      );
+    case "order.cancelled":
+      return (
+        <>
+          <em>{who}</em> cancelled {no} · {shop}
+        </>
+      );
+    case "retailer.created":
+      return (
+        <>
+          <em>{who}</em> added shop {e.entity.label}
+        </>
+      );
+    case "retailer.updated":
+      return (
+        <>
+          <em>{who}</em> updated {e.entity.label}'s details
+        </>
+      );
+    case "retailer.app_code_created":
+      return (
+        <>
+          <em>{who}</em> gave {e.entity.label} an app code
+        </>
+      );
+    case "retailers.imported":
+      return <>Shops were imported from a file</>;
+    case "conversation.takeover":
+      return (
+        <>
+          <em>{who}</em> took over a chat
+        </>
+      );
+    case "conversation.resume":
+      return (
+        <>
+          <em>{who}</em> handed a chat back to the assistant
+        </>
+      );
+    case "catalogue.imported":
+      return <>Products were imported from a file</>;
+    case "stock.changed":
+      return (
+        <>
+          <em>{who}</em> changed stock of {e.entity.label ?? "a product"}
+        </>
+      );
+    case "alias.approved":
+      return (
+        <>
+          <em>{who}</em> approved a name for {e.entity.label ?? "a product"}
+        </>
+      );
+    case "invitation.accepted":
+      return (
+        <>
+          <em>{who}</em> joined the team
+        </>
+      );
+    default:
+      return e.entity.type === "order" ? (
+        <>
+          Order {no} updated{shop ? ` · ${shop}` : ""}
+        </>
+      ) : (
+        <>
+          <em>{who}</em> updated {e.entity.label ?? e.entity.type}
+        </>
+      );
+  }
+}
+
+function KeyHelp({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="help-back" onClick={onClose}>
+      <div className="help" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
+        <h2>Keyboard shortcuts</h2>
+        <dl>
+          <dt>
+            <kbd>A</kbd>
+          </dt>
+          <dd>Accept the open order (when its checks are done)</dd>
+          <dt>
+            <kbd>R</kbd>
+          </dt>
+          <dd>Reject the open order, with a reason for the shop</dd>
+          <dt>
+            <kbd>J</kbd> / <kbd>K</kbd>
+          </dt>
+          <dd>Next / previous order in the queue</dd>
+          <dt>
+            <kbd>/</kbd>
+          </dt>
+          <dd>Search for a shop or an order number</dd>
+          <dt>
+            <kbd>P</kbd>
+          </dt>
+          <dd>Print the order slip</dd>
+          <dt>
+            <kbd>?</kbd>
+          </dt>
+          <dd>Show or hide this list</dd>
+          <dt>
+            <kbd>Esc</kbd>
+          </dt>
+          <dd>Close this list</dd>
+        </dl>
+        <button className="btn primary" onClick={onClose}>
+          Got it
+        </button>
+      </div>
+    </div>
+  );
 }

@@ -194,6 +194,9 @@ export interface OrderSummary {
   confirmed_at: string | null;
   created_at: string;
   updated_at: string;
+  shop_area: string | null;
+  shop_city: string | null;
+  conversation_id: string | null;
 }
 
 export interface OrderCheck {

@@ -118,7 +118,7 @@ export function Landing() {
 
 const DEALER_POINTS: Array<[string, string, string]> = [
   ["check", "Every order checked", "Products, pack sizes and rates are matched to your own price list and stock before anyone sees the order."],
-  ["orders", "Approve in one tap", "Orders wait in one queue, oldest first. Check the lines, approve or reject, and move to the next one."],
+  ["orders", "Accept in one tap", "Orders wait in one live queue, oldest first, each with a timer. Check the lines, accept or reject, and the next one opens."],
   ["chat", "Understands how shops talk", "Tamil, English or Tanglish, short forms and spelling mistakes. When unsure it asks the shop, never guesses."],
   ["box", "Your catalogue, your rates", "Upload your price list from Excel. Shops see only your rates; you decide who can order."],
   ["users", "Your staff, your roles", "Owners, operators and viewers each see what they need. Every change is recorded."],
@@ -158,14 +158,18 @@ function HomePage() {
       <section className="site-hero">
         <div className="site-wrap site-hero-grid">
           <div>
-            <p className="site-eyebrow">For FMCG distributors and kirana shops</p>
-            <h1>Shop orders, sorted before they reach your desk.</h1>
+            <p className="site-eyebrow">
+              <span className="site-live">Live</span> For FMCG distributors and kirana shops
+            </p>
+            <h1>
+              Your order book, <mark>live on every</mark> shop's phone.
+            </h1>
             <p className="site-lead">
-              OrderLion takes orders from your shops in Tamil, English or Tanglish, typed, spoken or picked from your price list, checks them against your rates and
-              stock, and puts them in one queue for your staff to approve.
+              Shops order in Tamil, English or Tanglish: typed, spoken or picked from your price list. OrderLion checks every line against your rates and stock and drops
+              the order into a live queue, with a timer on each one, for your staff to accept.
             </p>
             <div className="site-ctas">
-              <Link to="/join?as=dealer" className="site-btn big">
+              <Link to="/join?as=dealer" className="site-btn big hot">
                 Join as a dealer
               </Link>
               <Link to="/join?as=shop" className="site-btn big ghost">
@@ -179,6 +183,24 @@ function HomePage() {
           <HeroCard />
         </div>
       </section>
+      <div className="site-shelf" aria-hidden="true">
+        <div className="site-wrap site-shelf-row">
+          {["₹495 Atta 10kg", "₹157 Sunflower oil 1L", "New rate ₹30 Biscuits 250g", "₹32 Dishwash bar", "₹18 Salt 1kg", "₹10 Shampoo sachet"].map((t) => (
+            <span key={t} className={`site-tag${t.startsWith("New") ? " red" : ""}`}>
+              {t}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="site-ticker" aria-hidden="true">
+        <span className="site-ticker-tag">Example</span>
+        <div className="site-ticker-move">
+          <span>
+            <b>9:51</b>A shop sent ₹7,480 <b>9:50</b>A shop sent ₹4,120 <b>9:44</b>A shop changed oil to 24 <b>9:40</b>
+            <em>Accepted</em> ₹9,760 <b>9:31</b>A shop sent ₹6,215 <b>9:12</b>A shop sent ₹31,900
+          </span>
+        </div>
+      </div>
 
       <section className="site-section" id="how">
         <div className="site-wrap">
@@ -186,15 +208,19 @@ function HomePage() {
           <ol className="site-steps">
             <li>
               <strong>The shop orders</strong>
-              <span>In the OrderLion app: by chat, by voice or from your price list.</span>
+              <span>In the OrderLion app: by chat, by voice or from your price list. No setup for the shop beyond a code.</span>
             </li>
             <li>
               <strong>OrderLion checks it</strong>
               <span>Matches every product and pack to your catalogue, shows the shop a summary, and waits for their YES.</span>
             </li>
             <li>
-              <strong>Your staff approve</strong>
-              <span>The order lands in your queue with the right rates, ready to bill.</span>
+              <strong>It lands in your queue</strong>
+              <span>Live, oldest first, with a timer on every order so nothing waits too long.</span>
+            </li>
+            <li>
+              <strong>Your staff accept it</strong>
+              <span>Everyone sees who is on which order. The shop sees the result straight away.</span>
             </li>
           </ol>
         </div>
@@ -237,35 +263,41 @@ function HomePage() {
   );
 }
 
-/** A small, static picture of an order card (no real data). */
+/** A small, static picture of an order slip (no real data). */
 function HeroCard() {
   return (
-    <div className="site-card-demo" aria-hidden="true">
-      <div className="demo-head">
-        <span>Order summary</span>
-        <span className="demo-pill">Waiting for YES</span>
+    <div className="site-slip" aria-hidden="true">
+      <div className="site-slip-h">
+        <b>Your shop</b>
+        <span>No. 1042</span>
       </div>
-      {[
-        ["Biscuits, Rs10 pack", "2 case (288 pcs)", "₹2,476.80"],
-        ["Rusk 200g", "1 case (40 pcs)", "₹1,204.00"],
-        ["Tea 250g", "4 pcs", "₹516.00"],
-      ].map(([n, q, a]) => (
-        <div className="demo-line" key={n}>
-          <div>
-            <strong>{n}</strong>
-            <span>{q}</span>
-          </div>
-          <span>{a}</span>
-        </div>
-      ))}
-      <div className="demo-total">
-        <span>Total</span>
-        <strong>₹4,196.80</strong>
-      </div>
-      <div className="demo-actions">
-        <span className="demo-btn">Confirm order</span>
-        <span className="demo-btn ghost">Change</span>
-      </div>
+      <table>
+        <tbody>
+          {[
+            ["Biscuits Rs10", "×2 case", "₹2,476"],
+            ["Rusk 200g", "×1 case", "₹1,204"],
+            ["Tea 250g", "×4", "₹516"],
+            ["Atta 10kg", "×2", "₹990"],
+          ].map(([n, q, a]) => (
+            <tr key={n}>
+              <td>{n}</td>
+              <td>{q}</td>
+              <td>{a}</td>
+            </tr>
+          ))}
+          <tr className="tot">
+            <td>Total</td>
+            <td />
+            <td>₹5,186</td>
+          </tr>
+        </tbody>
+      </table>
+      <span className="site-slip-chip">
+        Accepted in<b>6:12</b>
+      </span>
+      <span className="site-stamp">
+        Accepted<small>by your team</small>
+      </span>
     </div>
   );
 }

@@ -334,7 +334,7 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 .table-wrap { border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
 .products-table td:first-child { min-width: 220px; }
 .prices-wide.no-cart .prices-main { max-width: none; }
-@media (min-width: 900px) { .scroll.page { max-width: 1120px; } }
+@media (min-width: 900px) { .scroll.page { max-width: 1120px; width: 100%; margin-inline: auto; } }
 .dealer-cards > li:has(> .dealer-add) { align-self: start; }
 .dealer-add { height: auto; }
 
@@ -342,3 +342,44 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 .mark-img { width: 100%; height: 100%; display: block; border-radius: inherit; }
 :is(.logo, .brand-mark, .site-mark, .admin-mark):has(> .mark-img) { background: none !important; box-shadow: none !important; padding: 0; overflow: hidden; }
 .admin-mark { width: 28px; height: 28px; border-radius: 8px; flex: none; }
+
+/* ===== Bill Book + Shelf (1 Dec 2026) ===== */
+body { -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { text-wrap: balance; }
+:focus-visible { outline: 2.5px solid var(--hl); outline-offset: 2px; }
+.btn { border-radius: 5px; border-width: 2px; border-color: var(--rule); font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.btn.ghost { border-color: transparent; }
+.btn.round { border-radius: 50%; }
+.badge { border-radius: 3px; font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.input, .select, textarea { border-radius: 5px; }
+.input:focus, .select:focus, textarea:focus { outline: none; border-color: var(--rule); box-shadow: 0 0 0 3px var(--hl-soft); }
+.chip { border-radius: 4px; }
+.chip.on, .chip[aria-pressed="true"] { background: var(--hl); border-color: var(--rule); color: var(--hl-ink); }
+.theme-switch { border-radius: 5px; }
+.theme-switch button { border-radius: 3px; font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.theme-switch button[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
+.mono { font-family: var(--f-mono); }
+
+/* headings and titles: condensed shelf signage */
+.page h1, .page-head h1, .login h1, .dealer-name, .panel-title, .section-title, .oc-title, .order-detail-head h1, .hello {
+  font-family: var(--f-cond); text-transform: uppercase; letter-spacing: 0.02em; font-weight: 800;
+}
+.page h1, .page-head h1 { font-size: 30px; line-height: 0.95; }
+.section-title, .panel-title { font-size: 17px; letter-spacing: 0.07em; }
+.login h1 { font-size: 30px; line-height: 1; }
+.bottom-tabs { border-top: 2px solid var(--rule); }
+.bottom-tabs a { font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.cart-bar { background: var(--hl); color: var(--hl-ink); border: 2px solid var(--rule); border-radius: 6px; }
+.cart-go { font-family: var(--f-cond); font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+/* order cards and numbers: typewriter figures */
+.order-card, .card-preview { border: 1.5px solid var(--line); border-radius: 4px; }
+.oc-num, .oc-total, .order-total, .line-amount, .p-price, .pack-price { font-family: var(--f-mono); }
+.oc-total, .order-total { font-weight: 700; }
+.stat { border: 2px solid var(--rule); border-radius: 6px; }
+.stat-n { font-family: var(--f-cond); font-weight: 800; font-size: 28px; }
+.stat-l { font-family: var(--f-cond); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.dealer-card { border: 2px solid var(--rule); border-radius: 6px; }
+.seg, .tabs { border-radius: 5px; }
+.bubble { border-radius: 6px; }
+.avatar { background: var(--hl); color: var(--hl-ink); font-family: var(--f-cond); font-weight: 800; }

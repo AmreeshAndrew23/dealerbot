@@ -73,7 +73,7 @@ export function CataloguePage() {
     <div className="page" ref={top}>
       <div className="page-head">
         <div>
-          <h1>Catalogue</h1>
+          <h1>Products</h1>
           <p className="sub">The assistant uses these product names, pack sizes and prices in the app and on WhatsApp. Changes apply to the next message.</p>
         </div>
         <div className="head-actions">

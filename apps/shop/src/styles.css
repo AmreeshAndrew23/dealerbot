@@ -1,31 +1,39 @@
-/* Customer app. Look A "Kirana green" (24 Nov 2026): deep green for actions, turmeric yellow for the
-   cart and anything waiting, warm off-white paper. Same tokens as the staff dashboard and App admin.
+/* Customer app. Look "Bill Book + Shelf" (1 Dec 2026): navy ink, yellow shelf tags, condensed headings.
+   Same tokens as the staff dashboard and App admin.
    The web layout is in web.css. */
 :root {
-  --bg: #f4f3ee;
-  --surface: #ffffff;
-  --surface-2: #f7f6f1;
-  --ink: #1c2420;
-  --muted: #5d6862;
-  --faint: #87918b;
-  --line: #e3e2da;
-  --brand: #0f6b4f;
+  color-scheme: light;
+  --bg: #eef1f6;
+  --surface: #fdfdfb;
+  --surface-2: #f5f7fb;
+  --ink: #14214f;
+  --muted: #5b6577;
+  --faint: #8a93a6;
+  --line: #d9e1f0;
+  --brand: #1c2f6e;
   --brand-ink: #ffffff;
-  --accent: #0f6b4f;
-  --accent-soft: #e2f0ea;
-  --hl: #e8a90c;
-  --hl-ink: #1f1a08;
-  --hl-soft: #fcf1d4;
-  --ok: #1f7a46;
-  --ok-soft: #e3f3e8;
-  --warn: #8a5a00;
-  --warn-soft: #fcf0d4;
-  --bad: #b2392c;
-  --bad-soft: #fbe8e5;
+  --accent: #1f45c2;
+  --accent-soft: #e8eeff;
+  --hl: #ffd23f;
+  --hl-ink: #14214f;
+  --hl-soft: #fff6d1;
+  --ok: #1d7f45;
+  --ok-soft: #e1f2e7;
+  --warn: #9a5b00;
+  --warn-soft: #fff2d6;
+  --bad: #d6342b;
+  --bad-soft: #fde9e7;
+  --rule: #14214f;
+  --navy: #1c2f6e;
+  --navy-muted: #b9c4e6;
+  --stamp: #c62d2d;
   --bubble-them: #ffffff;
-  --bubble-me: #dcefe5;
-  --shadow: 0 1px 2px rgba(20, 30, 24, 0.06), 0 1px 3px rgba(20, 30, 24, 0.08);
-  font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
+  --bubble-me: #e8eeff;
+  --shadow: 0 1px 2px rgba(20, 33, 79, 0.08), 0 1px 3px rgba(20, 33, 79, 0.06);
+  --f-ui: "Barlow", "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
+  --f-cond: "Barlow Condensed", "Barlow", "Arial Narrow", "Noto Sans Tamil", "Nirmala UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-family: var(--f-ui);
   color: var(--ink);
   background: var(--bg);
   font-size: 16px;
@@ -34,52 +42,64 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1412;
-    --surface: #171e1b;
-    --surface-2: #1c2521;
-    --ink: #e5ebe7;
-    --muted: #a0aca5;
-    --faint: #7c8982;
-    --line: #2a3530;
-    --brand: #17805f;
-    --accent: #5cc39b;
-    --accent-soft: #173027;
-    --hl: #f0b63a;
-    --hl-ink: #1f1a08;
-    --hl-soft: #33290f;
-    --ok: #74c487;
-    --ok-soft: #173123;
-    --warn: #e8b25a;
-    --warn-soft: #33270f;
-    --bad: #ef8f84;
-    --bad-soft: #3a1d1a;
-    --bubble-them: #1c2521;
-    --bubble-me: #1b3d30;
+    --bg: #0c1330;
+    --surface: #141d42;
+    --surface-2: #1a2550;
+    --ink: #e8ecfa;
+    --muted: #a3acc9;
+    --faint: #7d87a8;
+    --line: #2a3768;
+    --brand: #ffd23f;
+    --brand-ink: #14214f;
+    --accent: #9db4ff;
+    --accent-soft: #1e2b5e;
+    --hl: #ffd23f;
+    --hl-ink: #14214f;
+    --hl-soft: #3a3216;
+    --ok: #6fd39a;
+    --ok-soft: #15362a;
+    --warn: #f2bd5c;
+    --warn-soft: #3a2c12;
+    --bad: #ff7a70;
+    --bad-soft: #3d1c22;
+    --rule: #8fa2e0;
+    --navy: #0a1129;
+    --navy-muted: #9aa7d4;
+    --stamp: #ff6b61;
+    --bubble-them: #1a2550;
+    --bubble-me: #23336b;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f1412;
-  --surface: #171e1b;
-  --surface-2: #1c2521;
-  --ink: #e5ebe7;
-  --muted: #a0aca5;
-  --faint: #7c8982;
-  --line: #2a3530;
-  --brand: #17805f;
-  --accent: #5cc39b;
-  --accent-soft: #173027;
-  --hl: #f0b63a;
-  --hl-ink: #1f1a08;
-  --hl-soft: #33290f;
-  --ok: #74c487;
-  --ok-soft: #173123;
-  --warn: #e8b25a;
-  --warn-soft: #33270f;
-  --bad: #ef8f84;
-  --bad-soft: #3a1d1a;
-  --bubble-them: #1c2521;
-  --bubble-me: #1b3d30;
+  --bg: #0c1330;
+  --surface: #141d42;
+  --surface-2: #1a2550;
+  --ink: #e8ecfa;
+  --muted: #a3acc9;
+  --faint: #7d87a8;
+  --line: #2a3768;
+  --brand: #ffd23f;
+  --brand-ink: #14214f;
+  --accent: #9db4ff;
+  --accent-soft: #1e2b5e;
+  --hl: #ffd23f;
+  --hl-ink: #14214f;
+  --hl-soft: #3a3216;
+  --ok: #6fd39a;
+  --ok-soft: #15362a;
+  --warn: #f2bd5c;
+  --warn-soft: #3a2c12;
+  --bad: #ff7a70;
+  --bad-soft: #3d1c22;
+  --rule: #8fa2e0;
+  --navy: #0a1129;
+  --navy-muted: #9aa7d4;
+  --stamp: #ff6b61;
+  --bubble-them: #1a2550;
+  --bubble-me: #23336b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
 
@@ -107,7 +127,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .btn.ghost { background: transparent; border-color: transparent; color: inherit; padding: 8px; min-width: 44px; }
 /* 16px inputs stop iOS from zooming on focus. */
 .input { width: 100%; min-height: 44px; font-size: 16px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.field { display: grid; gap: 4px; margin-bottom: 14px; }
+.field { display: grid; gap: 4px; margin-bottom: 14px; align-content: start; min-width: 0; }
 .field label { font-weight: 600; font-size: 13.5px; }
 .hint { color: var(--muted); font-size: 12.5px; }
 .error-text { color: var(--bad); font-size: 14px; margin: 0 0 12px; }

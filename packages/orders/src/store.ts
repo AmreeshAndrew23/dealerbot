@@ -261,24 +261,42 @@ export interface OrderSummary {
   confirmed_at: string | null;
   created_at: string;
   updated_at: string;
+  shop_area: string | null;
+  shop_city: string | null;
+  conversation_id: string | null;
 }
 
 const SUMMARY = `
-  SELECT o.id, o.order_number, o.status, o.retailer_name, o.contact_phone, o.channel, o.current_version,
+  SELECT o.id, o.order_number, o.status, o.retailer_name, o.contact_phone, o.channel, o.current_version, o.conversation_id,
          v.total, (SELECT count(*)::int FROM order_lines l WHERE l.order_version_id = v.id) AS line_count,
-         o.confirmed_at, o.created_at, o.updated_at
+         o.confirmed_at, o.created_at, o.updated_at, rt.area AS shop_area, rt.city AS shop_city
     FROM orders o
-    JOIN order_versions v ON v.tenant_id = o.tenant_id AND v.order_id = o.id AND v.version = o.current_version`;
+    JOIN order_versions v ON v.tenant_id = o.tenant_id AND v.order_id = o.id AND v.version = o.current_version
+    LEFT JOIN retailers rt ON rt.tenant_id = o.tenant_id AND rt.id = o.retailer_id`;
 
 const fmt = <T extends { order_number: string | number }>(r: T) => ({ ...r, order_number: formatOrderNumber(r.order_number) });
 
-/** Newest first, keyset paginated on (created_at, id). */
-export async function listOrders(tx: Tx, opts: { limit: number; statuses?: string[]; before?: { t: string; id: string } | null }): Promise<OrderSummary[]> {
+/**
+ * Newest first, keyset paginated on (created_at, id). `search` matches part of the shop name, or
+ * the order number ("1042" or "ORD-001042").
+ */
+export async function listOrders(
+  tx: Tx,
+  opts: { limit: number; statuses?: string[]; before?: { t: string; id: string } | null; search?: string },
+): Promise<OrderSummary[]> {
   const params: unknown[] = [opts.limit];
   const where: string[] = [];
   if (opts.statuses?.length) {
     params.push(opts.statuses);
     where.push(`o.status = ANY($${params.length})`);
+  }
+  const search = opts.search?.trim();
+  if (search) {
+    // LIKE wildcards typed by the person are matched literally.
+    const like = "%" + search.replace(/[%_\\]/g, (c) => "\\" + c) + "%";
+    const digits = /^\D*0*(\d+)$/.exec(search)?.[1] ?? null;
+    params.push(like, digits);
+    where.push(`(o.retailer_name ILIKE $${params.length - 1} OR rt.shop_name ILIKE $${params.length - 1} OR o.order_number::text = $${params.length})`);
   }
   if (opts.before) {
     params.push(opts.before.t, opts.before.id);

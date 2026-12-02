@@ -11,6 +11,7 @@ import { userRoutes } from "./routes/users";
 import { conversationRoutes } from "./routes/conversations";
 import { catalogueRoutes } from "./routes/catalogue";
 import { orderRoutes } from "./routes/orders";
+import { liveRoutes } from "./routes/live";
 import { todayRoutes } from "./routes/today";
 import { retailerRoutes } from "./routes/retailers";
 import { retailerAppRoutes } from "./routes/retailer-app";
@@ -116,6 +117,7 @@ export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): 
   app.register(userRoutes);
   app.register(conversationRoutes, { boss: deps.boss, storage: deps.storage });
   app.register(catalogueRoutes);
+  app.register(liveRoutes);
   app.register(orderRoutes);
   app.register(todayRoutes);
   app.register(retailerRoutes, { appUrl: deps.config.RETAILER_APP_URL });

@@ -1,5 +1,5 @@
-import { NavLink, Navigate, Route, Routes, useMatch, useNavigate } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, NavLink, Navigate, Route, Routes, useMatch, useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Me } from "./api";
 import { RequireAuth, useMe } from "./auth";
 import { LoginPage } from "./pages/Login";
@@ -15,6 +15,7 @@ import { MorePage } from "./pages/More";
 import { TodayPage } from "./pages/Today";
 import { Icon } from "./icons";
 import { ThemeSwitch } from "./theme";
+import { LiveProvider, faceColour, firstInitial, useLive, usePresence, type OrderStats } from "./live";
 import { AboutPage, ContactPage, JoinPage, Landing, PrivacyPage, TermsPage } from "./site/Site";
 
 export const ROLE_LABEL = { OWNER: "Owner", OPERATOR: "Operator", VIEWER: "Viewer" } as const;
@@ -43,19 +44,23 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: "/today", label: "Today", short: "Today", icon: "home", perm: "orders.view" },
   { to: "/orders", label: "Orders", short: "Orders", icon: "orders", perm: "orders.view" },
-  { to: "/conversations", label: "Conversations", short: "Chats", icon: "chat" },
-  { to: "/catalogue", label: "Catalogue", short: "Catalogue", icon: "box", perm: "catalogue.view" },
+  { to: "/conversations", label: "Chats", short: "Chats", icon: "chat" },
+  { to: "/catalogue", label: "Products", short: "Products", icon: "box", perm: "catalogue.view" },
   { to: "/retailers", label: "Shops", short: "Shops", icon: "store", perm: "orders.view" },
   { to: "/integration", label: "Tally integration", short: "Tally", icon: "plug", soon: true },
   { to: "/staff", label: "Staff", short: "Staff", icon: "users", perm: "users.manage" },
 ];
 
-/** Desktop and tablet: left sidebar. */
-function Sidebar() {
+/** Desktop: the navy top bar with the menu, live status, who is online and the account menu. */
+function TopBar() {
   const me = useMe();
   const qc = useQueryClient();
   const nav = useNavigate();
   const signOut = useSignOut();
+  const { connected } = useLive();
+  const presence = usePresence();
+  const canOrders = me.permissions.includes("orders.view");
+  const stats = useQuery({ queryKey: ["orders-stats"], queryFn: () => api<OrderStats>("/v1/orders/stats"), enabled: canOrders, refetchInterval: 60_000 });
   const switchTenant = useMutation({
     mutationFn: (tenant_id: string) => api<Me>("/v1/auth/switch-tenant", { method: "POST", body: { tenant_id } }),
     onSuccess: () => {
@@ -63,49 +68,80 @@ function Sidebar() {
       nav("/");
     },
   });
+  const here = (presence.data?.staff ?? []).filter((p) => p.state !== "offline");
+  const online = here.filter((p) => p.state === "online").length;
   return (
-    <aside className="sidebar" aria-label="Main navigation">
-      <div className="brand">
+    <header className="topbar">
+      <Link to="/" className="brand" aria-label="OrderLion home">
         <span className="brand-mark">
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <span style={{ minWidth: 0 }}>
-          OrderLion
+          <span className="brand-name">OrderLion</span>
           <span className="tenant-name">{me.tenant?.name}</span>
         </span>
-      </div>
-      <nav className="nav">
-        {NAV.filter((n) => !n.perm || me.permissions.includes(n.perm)).map((n) => (
+      </Link>
+      <nav className="nav" aria-label="Main navigation">
+        {NAV.filter((n) => !n.soon && (!n.perm || me.permissions.includes(n.perm))).map((n) => (
           <NavLink key={n.to} to={n.to}>
             <Icon name={n.icon} />
-            {n.label}
-            {n.soon && <span className="soon">soon</span>}
+            {n.short}
+            {n.to === "/orders" && (stats.data?.to_check ?? 0) > 0 && <span className="n">{stats.data!.to_check}</span>}
           </NavLink>
         ))}
       </nav>
-      <div className="sidebar-foot">
-        <div>
-          <div className="who">{me.user.display_name}</div>
-          <div className="role">{ROLE_LABEL[me.role]}</div>
-        </div>
-        {me.tenants.length > 1 && (
-          <label>
-            <span className="role">Distributor</span>
-            <select value={me.tenant?.id} onChange={(e) => switchTenant.mutate(e.target.value)} style={{ width: "100%" }}>
-              {me.tenants.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
+      <span className="sp" />
+      <div className="top-right">
+        <span className={`live${connected ? "" : " off"}`} title={connected ? "Updates arrive by themselves" : "Reconnecting…"}>
+          {connected ? "Live" : "Offline"}
+        </span>
+        {here.length > 0 && (
+          <span className="faces" title={here.map((p) => `${p.display_name}: ${p.state}`).join(", ")}>
+            {here.slice(0, 4).map((p) => (
+              <span key={p.id} className={`face ${p.state}`} style={{ background: faceColour(p.id) }}>
+                {firstInitial(p.display_name)}
+              </span>
+            ))}
+            <span className="faces-n">{online} online</span>
+          </span>
         )}
-        <ThemeSwitch />
-        <button className="linkbtn" onClick={() => signOut.mutate()}>
-          Sign out
-        </button>
+        <details className="me-menu">
+          <summary aria-label="Account">
+            <span className="face plain" style={{ background: faceColour(me.user.id) }}>
+              {firstInitial(me.user.display_name)}
+            </span>
+          </summary>
+          <div className="me-pop">
+            <div>
+              <div className="who">{me.user.display_name}</div>
+              <div className="role">
+                {ROLE_LABEL[me.role]} · {me.tenant?.name}
+              </div>
+            </div>
+            {me.tenants.length > 1 && (
+              <label className="field" style={{ margin: 0 }}>
+                <span className="role">Distributor</span>
+                <select className="select" value={me.tenant?.id} onChange={(e) => switchTenant.mutate(e.target.value)}>
+                  {me.tenants.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <ThemeSwitch />
+            <hr />
+            <Link to="/integration" className="linkbtn muted">
+              Tally integration (coming soon)
+            </Link>
+            <button className="btn small" onClick={() => signOut.mutate()}>
+              Sign out
+            </button>
+          </div>
+        </details>
       </div>
-    </aside>
+    </header>
   );
 }
 
@@ -138,8 +174,9 @@ function Shell() {
   const orderOpen = useMatch("/orders/:id") !== null;
   const inThread = chatOpen || orderOpen;
   return (
+    <LiveProvider>
     <div className={`shell${inThread ? " in-thread" : ""}`}>
-      <Sidebar />
+      <TopBar />
       <main className="main">
         <Routes>
           <Route path="/today" element={<TodayPage />} />
@@ -162,6 +199,7 @@ function Shell() {
       </main>
       <TabBar />
     </div>
+    </LiveProvider>
   );
 }
 

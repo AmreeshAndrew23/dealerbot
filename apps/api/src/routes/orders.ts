@@ -32,7 +32,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   app.get("/v1/orders", async (req) => {
     const s = requireStaff(req, "orders.view");
     const q = parse(
-      z.object({ limit: z.string().optional(), cursor: z.string().optional(), status: z.string().optional() }),
+      z.object({ limit: z.string().optional(), cursor: z.string().optional(), status: z.string().optional(), q: z.string().max(100).optional() }),
       req.query,
     );
     const statuses = q.status ? q.status.split(",") : undefined;
@@ -40,7 +40,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     const limit = parseLimit(q.limit, 50);
     const before = decodeCursor(q.cursor);
     const { rows, counts } = await withTenantTx(s.tenantId, async (tx) => ({
-      rows: await listOrders(tx, { limit: limit + 1, statuses, before }),
+      rows: await listOrders(tx, { limit: limit + 1, statuses, before, search: q.q }),
       counts: await orderCounts(tx),
     }));
     const page = rows.slice(0, limit);

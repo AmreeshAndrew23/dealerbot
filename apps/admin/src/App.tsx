@@ -210,7 +210,7 @@ function Shell({ admin }: { admin: Admin }) {
       <header className="topbar">
         <button className="brand" onClick={() => go("/")}>
           <span className="admin-mark" aria-hidden="true"><img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" /></span>
-          OrderLion admin
+          <span className="brand-text">OrderLion admin</span>
         </button>
         <nav className="admin-nav">
           <button aria-current={section !== "leads" ? "page" : undefined} onClick={() => go("/")}>
