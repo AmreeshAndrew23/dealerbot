@@ -1,9 +1,17 @@
-// Every assistant reply, in English or Tamil (Tamil script). The retailer chooses the language once;
+// Every assistant reply, in English, Tamil, Telugu, Hindi or Malayalam (native script; Telugu,
+// Hindi and Malayalam live in messages-more.ts). The retailer chooses the language once;
 // they may still type in Tanglish or English letters. Written by code, never by the model, so a price
 // or quantity can only ever be one that the catalogue and the draft computed (architecture 8.3).
 // Wording rule (4.1): "confirmed" / "created" never implies dispatch or guaranteed delivery.
 
-export type ReplyLang = "en" | "ta";
+import { fmtDay, hi, inr } from "./fmt";
+import { hiBill, hiIn, ml, mlBill, te, teBill } from "./messages-more";
+export { inr } from "./fmt";
+
+export const REPLY_LANGS = ["en", "ta", "te", "hi", "ml"] as const;
+export type ReplyLang = (typeof REPLY_LANGS)[number];
+/** Any stored or sent value -> a reply language (unknown -> English). */
+export const asReplyLang = (v: unknown): ReplyLang => ((REPLY_LANGS as readonly unknown[]).includes(v) ? (v as ReplyLang) : "en");
 
 export interface SummaryLine {
   name: string;
@@ -14,14 +22,6 @@ export interface SummaryLine {
   amount: string;
 }
 
-export const inr = (rupees: string | number) =>
-  "₹" + Number(rupees).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-const hi = (name?: string) => (name ? ` ${name}` : "");
-
-/** "17 Nov" (India time). */
-const fmtDay = (d: Date, lang: ReplyLang) =>
-  new Date(d).toLocaleDateString(lang === "ta" ? "ta-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 /** Order status as a retailer should read it (never implies dispatch or delivery). */
 const EN_STATUS: Record<string, string> = {
@@ -121,7 +121,7 @@ const en: Messages = {
   lang: "en",
   unit: (u) => EN_UNITS[u] ?? u.toLowerCase(),
   greeting: (n) => `Hello${hi(n)}! 🙏 What would you like to order today?`,
-  languageSet: `Great, we'll chat in English 👍 (Send *தமிழ்* anytime to switch.)`,
+  languageSet: `Great, we'll chat in English 👍 (Send *தமிழ்*, *తెలుగు*, *हिंदी* or *മലയാളം* anytime to switch.)`,
   howToOrder: `Just send the items, like:\n"2 case Good Day 10, 5 box Marie Gold"\nShort forms are fine too.`,
   added: (items) => `Added ${items.join(", ")} ✅`,
   updated: (item, to) => `Changed ${item} to ${to} ✅`,
@@ -231,20 +231,47 @@ const ta: Messages = {
   listAgain: `இதை மீண்டும் பார்க்க *LIST* (அல்லது *பட்டியல்*) என அனுப்புங்கள்.`,
 };
 
-export const MESSAGES: Record<ReplyLang, Messages> = { en, ta };
+export const MESSAGES: Record<ReplyLang, Messages> = { en, ta, te, hi: hiIn, ml };
 
 /** Shown before the language is known, so it is in both languages. */
-export const CHOOSE_LANGUAGE = `Welcome! 🙏 Please choose your language.\nவணக்கம்! 🙏 உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்.\n\n1. English\n2. தமிழ்`;
+export const CHOOSE_LANGUAGE = [
+  `Welcome! 🙏 Please choose your language.`,
+  `வணக்கம்! 🙏 உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்.`,
+  `నమస్కారం! 🙏 మీ భాషను ఎంచుకోండి.`,
+  `नमस्ते! 🙏 अपनी भाषा चुनें।`,
+  `നമസ്കാരം! 🙏 നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക.`,
+  ``,
+  `1. English`,
+  `2. தமிழ்`,
+  `3. తెలుగు`,
+  `4. हिंदी`,
+  `5. മലയാളം`,
+].join("\n");
 
 const EN_CHOICE = new Set(["1", "english", "eng", "en", "inglish", "ஆங்கிலம்"]);
 const TA_CHOICE = new Set(["2", "tamil", "thamizh", "tamizh", "thamil", "தமிழ்", "tamil la", "tamilla"]);
+const TE_CHOICE = new Set(["3", "telugu", "telgu", "thelugu", "తెలుగు"]);
+const HI_CHOICE = new Set(["4", "hindi", "हिंदी", "हिन्दी"]);
+const ML_CHOICE = new Set(["5", "malayalam", "malayalm", "മലയാളം"]);
 
-/** "English" / "தமிழ்" / "1" / "2" -> the language; anything else -> null. */
+/** "English" / "தமிழ்" / "हिंदी" / "1".."5" -> the language; anything else -> null. */
 export function languageChoice(text: string, allowNumbers: boolean): ReplyLang | null {
   const t = text.trim().toLowerCase().replace(/[.!]+$/, "");
   if (!allowNumbers && /^\d+$/.test(t)) return null;
   if (EN_CHOICE.has(t)) return "en";
   if (TA_CHOICE.has(t)) return "ta";
+  if (TE_CHOICE.has(t)) return "te";
+  if (HI_CHOICE.has(t)) return "hi";
+  if (ML_CHOICE.has(t)) return "ml";
+  return null;
+}
+
+/** The language of the script a message is written in, or null (English letters, digits only). */
+export function scriptLanguage(text: string): ReplyLang | null {
+  if (/[஀-௿]/.test(text)) return "ta";
+  if (/[ఀ-౿]/.test(text)) return "te";
+  if (/[ऀ-ॿ]/.test(text)) return "hi";
+  if (/[ഀ-ൿ]/.test(text)) return "ml";
   return null;
 }
 
@@ -270,7 +297,12 @@ export interface BillInput {
   updated?: boolean;
 }
 
-const BILL_LABELS: Record<ReplyLang, Record<string, string>> = {
+export type BillLabels = Record<"title" | "updatedTitle" | "orderNo" | "shop" | "date" | "items" | "total" | "status" | "note", string>;
+
+const BILL_LABELS: Record<ReplyLang, BillLabels> = {
+  te: teBill,
+  hi: hiBill,
+  ml: mlBill,
   en: {
     title: "🧾 *ORDER CONFIRMED*",
     updatedTitle: "🧾 *ORDER UPDATED*",

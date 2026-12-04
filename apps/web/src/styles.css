@@ -43,9 +43,9 @@
   --shadow-lift: 0 14px 30px -18px rgba(20, 33, 79, 0.55), 0 1px 2px rgba(20, 33, 79, 0.08);
   --radius: 6px;
   /* type */
-  --f-ui: "Barlow", "Segoe UI", system-ui, -apple-system, "Noto Sans Tamil", "Nirmala UI", sans-serif;
-  --f-cond: "Barlow Condensed", "Barlow", "Arial Narrow", "Noto Sans Tamil", "Nirmala UI", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --f-ui: "Barlow", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Malayalam", "Segoe UI", system-ui, -apple-system, "Nirmala UI", sans-serif;
+  --f-cond: "Barlow Condensed", "Barlow", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Malayalam", "Arial Narrow", "Nirmala UI", sans-serif;
+  --f-mono: "IBM Plex Mono", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Malayalam", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   /* older names, kept so nothing that still reads them breaks */
   --bg: var(--desk);
@@ -776,3 +776,15 @@ a.ev:hover { background: var(--paper-2); }
   body, .main { background: #fff !important; }
   .sheet { box-shadow: none; }
 }
+
+/* ---- Screen languages (3 Dec 2026) ----
+   Tamil, Telugu, Hindi and Malayalam letters join into clusters: wide letter-spacing breaks them,
+   and their words are longer, so labels may wrap instead of being cut. */
+html:not([lang="en"]) body, html:not([lang="en"]) body * { letter-spacing: normal !important; }
+html:not([lang="en"]) .seg { flex-wrap: wrap; height: auto; }
+html:not([lang="en"]) .seg button { white-space: nowrap; }
+.lang-select { font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line, #c9d1e3); background: var(--surface); color: var(--ink); min-height: 36px; }
+.login-lang { display: block; margin: 0 0 14px auto; }
+
+/* iPhone Safari zooms the page when a field under 16px is tapped (4 Dec 2026). */
+@media (max-width: 700px) { input, select, textarea, .lang-select { font-size: 16px; } }

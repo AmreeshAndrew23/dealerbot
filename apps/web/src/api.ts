@@ -1,3 +1,4 @@
+import { t } from "@fmcg/i18n";
 // Fetch wrapper for the /v1 API. Errors follow the PRD envelope.
 
 export class ApiError extends Error {
@@ -22,7 +23,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const json = text ? JSON.parse(text) : null;
   if (!res.ok) {
     const e = json?.error ?? {};
-    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, e.message ?? "Request failed.", e.details ?? {});
+    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, t(e.message ?? "Request failed."), e.details ?? {});
   }
   return json as T;
 }

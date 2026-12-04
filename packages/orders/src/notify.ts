@@ -6,7 +6,7 @@
 //   WhatsApp test bridge    - queued; the bridge sends it within a few seconds
 //   WhatsApp Cloud API      - not yet: Cloud API chats do not create orders until E10/E11 (skipped)
 import type { Tx } from "@fmcg/db";
-import { MESSAGES, type ReplyLang } from "./messages";
+import { asReplyLang, MESSAGES } from "./messages";
 import { formatOrderNumber } from "./store";
 
 export type Decision = "APPROVED" | "REJECTED" | "CANCELLED";
@@ -35,7 +35,7 @@ export async function notifyRetailerOfDecision(tx: Tx, orderId: string, decision
   if (!o?.conversation_id) return "no_conversation";
   if (o.provider !== "app" && o.provider !== "whatsapp_test") return "channel_not_supported";
 
-  const m = MESSAGES[(o.lang === "ta" ? "ta" : "en") as ReplyLang];
+  const m = MESSAGES[asReplyLang(o.lang)];
   const number = formatOrderNumber(o.order_number);
   const text =
     decision === "APPROVED" ? m.orderAccepted(number, o.total, o.distributor ?? "") : decision === "REJECTED" ? m.orderRejected(number, reason) : m.orderCancelled(number, reason);

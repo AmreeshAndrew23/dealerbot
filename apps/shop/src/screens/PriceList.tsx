@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Catalogue, type CatalogueItem, type Dealer } from "../api";
 import { useCart } from "../cart";
 import { Icon, go, rupees, unit, unitTitle, useWide } from "../ui";
+import { t, chosenLang } from "@fmcg/i18n";
 
 const paise = (v: string) => Math.round(Number(v) * 100);
 /** The shop's margin on MRP, e.g. 14 (%); null when it would mislead (no MRP, rate above MRP). */
@@ -47,7 +48,7 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
       amount: pack && item?.in_stock ? paise(pack.price) * l.qty : 0,
     };
   });
-  const total = priced.reduce((t, l) => t + l.amount, 0);
+  const total = priced.reduce((tv, l) => tv + l.amount, 0);
   const count = priced.filter((l) => l.pack && l.item?.in_stock).length;
 
   const toolbar = (
@@ -55,15 +56,13 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
       <div className="search">
         <Icon name="search" size={18} />
         <label htmlFor="q" className="sr-only">
-          Search products
-        </label>
-        <input id="q" className="input" type="search" placeholder={`Search ${items.length} products`} value={search} onChange={(e) => setSearch(e.target.value)} />
+          {t("Search products")}</label>
+        <input id="q" className="input" type="search" placeholder={t("Search {length} products", { length: items.length })} value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {categories.length > 1 && (
-        <div className="cats" role="group" aria-label="Categories">
+        <div className="cats" role="group" aria-label={t("Categories")}>
           <button className={`chip small${category === null ? " on" : ""}`} onClick={() => setCategory(null)}>
-            All
-          </button>
+            {t("All")}</button>
           {categories.map((c) => (
             <button key={c} className={`chip small${category === c ? " on" : ""}`} onClick={() => setCategory(category === c ? null : c)}>
               {c}
@@ -78,13 +77,13 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
   if (cat.isPending)
     return (
       <div className="scroll">
-        <div className="note">Loading the price list…</div>
+        <div className="note">{t("Loading the price list…")}</div>
       </div>
     );
   if (!cat.data)
     return (
       <div className="scroll">
-        <div className="note">Could not load the price list. Check your internet.</div>
+        <div className="note">{t("Could not load the price list. Check your internet.")}</div>
       </div>
     );
 
@@ -93,18 +92,18 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
       <div className={`prices-wide${priced.length ? "" : " no-cart"}`}>
         <div className="scroll prices-main">
           <div className="toolbar">{toolbar}</div>
-          <p className="hint list-note">Your rates, before any scheme. The dealer confirms the final bill.</p>
+          <p className="hint list-note">{t("Your rates, before any scheme. The dealer confirms the final bill.")}</p>
           {shown.length === 0 ? (
-            <div className="note">{search ? `No product matches “${search}”.` : "No products in this category."}</div>
+            <div className="note">{search ? t("No product matches “{search}”.", { search: search }) : t("No products in this category.")}</div>
           ) : (
             <div className="table-wrap">
               <table className="table products-table">
                 <thead>
                   <tr>
-                    <th>Product</th>
+                    <th>{t("Product")}</th>
                     <th className="num">MRP</th>
-                    <th className="num">Your rate</th>
-                    <th>Order</th>
+                    <th className="num">{t("Your rate")}</th>
+                    <th>{t("Order")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -115,20 +114,20 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
                         <td>
                           <strong className="product-name">{i.name}</strong>
                           <span className="muted">{i.category}</span>
-                          {!i.in_stock && <span className="badge bad">Out of stock</span>}
+                          {!i.in_stock && <span className="badge bad">{t("Out of stock")}</span>}
                         </td>
                         <td className="num">{rupees(i.mrp)}</td>
                         <td className="num">
                           {rupees(i.rate)}
                           <span className="muted">/{unit(i.base_unit)}</span>
-                          {m !== null && <span className="margin rate-margin">{m}% margin</span>}
+                          {m !== null && <span className="margin rate-margin">{t("{m}% margin", { m: m })}</span>}
                         </td>
 
                         <td>
                           {i.in_stock ? (
                             <OrderCell item={i} qty={(u) => cart.qty(dealer.id, i.sku, u)} onChange={(u, v) => setQty(i.sku, u, v)} />
                           ) : (
-                            <span className="muted">Ask the dealer in the chat when it will be back.</span>
+                            <span className="muted">{t("Ask the dealer in the chat when it will be back.")}</span>
                           )}
                         </td>
                       </tr>
@@ -152,8 +151,8 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
     <>
       <div className="scroll prices">
         {toolbar}
-        <p className="hint list-note">Your rates, before any scheme. The dealer confirms the final bill.</p>
-        {shown.length === 0 && <div className="note">No product matches “{search}”.</div>}
+        <p className="hint list-note">{t("Your rates, before any scheme. The dealer confirms the final bill.")}</p>
+        {shown.length === 0 && <div className="note">{t("No product matches “{search}”.", { search: search })}</div>}
         <ul className="products">
           {shown.map((i) => (
             <ProductRow key={i.sku} item={i} qty={(u) => cart.qty(dealer.id, i.sku, u)} onChange={(u, v) => setQty(i.sku, u, v)} />
@@ -164,9 +163,9 @@ export function PriceList({ dealer, openCart }: { dealer: Dealer; openCart: bool
         <button className="cart-bar" onClick={() => setSheet(true)}>
           <Icon name="cart" />
           <span>
-            {count} item{count === 1 ? "" : "s"} · <strong>{rupees(total / 100)}</strong>
+            {count} {" "}{t("item")}{count === 1 ? "" : "s"} · <strong>{rupees(total / 100)}</strong>
           </span>
-          <span className="cart-go">Review order</span>
+          <span className="cart-go">{t("Review order")}</span>
         </button>
       )}
       {sheet && <CartSheet dealer={dealer} priced={priced} total={total} onClose={() => (setSheet(false), openCart && go(`/d/${dealer.id}/prices`, true))} />}
@@ -193,16 +192,16 @@ function ProductRow({ item, qty, onChange }: { item: CatalogueItem; qty: (unit: 
       </div>
       <div className="product-sub">
         <span>
-          {rupees(item.rate)}/{unit(item.base_unit)} · MRP {rupees(item.mrp)}
+          {rupees(item.rate)}/{unit(item.base_unit)} {" "}{t("· MRP")}{" "}{rupees(item.mrp)}
           {m !== null && <span className="margin"> · {m}%</span>}
         </span>
-        {item.in_stock && <span className="nowrap">{u !== item.base_unit ? `per ${unit(u)} of ${pack.per}` : `per ${unit(u)}`}</span>}
+        {item.in_stock && <span className="nowrap">{u !== item.base_unit ? t("per {u} of {per}", { u: unit(u), per: pack.per }) : t("per {u}", { u: unit(u) })}</span>}
       </div>
       {item.in_stock ? (
         <>
           <div className="product-ctl">
             {item.packs.length > 1 ? (
-              <span className="pack-seg" role="group" aria-label={`Pack for ${item.name}`}>
+              <span className="pack-seg" role="group" aria-label={t("Pack for {name}", { name: item.name })}>
                 {item.packs.map((p) => (
                   <button key={p.unit} aria-pressed={p.unit === u} onClick={() => setPicked(p.unit)}>
                     {unit(p.unit)}
@@ -216,22 +215,20 @@ function ProductRow({ item, qty, onChange }: { item: CatalogueItem; qty: (unit: 
               <Stepper value={n} label={`${item.name}, ${unit(u)}`} onChange={(v) => onChange(u, v)} />
             ) : (
               <button className="add-btn" onClick={() => onChange(u, 1)}>
-                <Icon name="plus" size={18} /> Add
-              </button>
+                <Icon name="plus" size={18} /> {" "}{t("Add")}</button>
             )}
           </div>
           {(n > 1 || others.length > 0) && (
             <span className="pack-line">
               {n > 1 ? `${n} ${unit(u)} = ${rupees((Math.round(Number(pack.price) * 100) * n) / 100)}` : ""}
               {n > 1 && others.length > 0 ? " · " : ""}
-              {others.length > 0 ? `also ${others.map((p) => `${qty(p.unit)} ${unit(p.unit)}`).join(", ")}` : ""}
+              {others.length > 0 ? t("also {x}", { x: others.map((p) => `${qty(p.unit)} ${unit(p.unit)}`).join(", ") }) : ""}
             </span>
           )}
         </>
       ) : (
         <p className="hint">
-          <span className="badge bad">Out of stock</span> Ask the dealer in the chat when it will be back.
-        </p>
+          <span className="badge bad">{t("Out of stock")}</span> {" "}{t("Ask the dealer in the chat when it will be back.")}</p>
       )}
     </li>
   );
@@ -246,7 +243,7 @@ function OrderCell({ item, qty, onChange }: { item: CatalogueItem; qty: (unit: s
     <div className="order-cell">
       <div className="order-cell-row">
         <label htmlFor={`pk-${item.sku}`} className="sr-only">
-          Pack for {item.name}
+          {t("Pack for {name}", { name: item.name })}
         </label>
         <select id={`pk-${item.sku}`} className="input pack-select" value={u} onChange={(e) => setPicked(e.target.value)}>
           {item.packs.map((p) => (
@@ -258,7 +255,7 @@ function OrderCell({ item, qty, onChange }: { item: CatalogueItem; qty: (unit: s
         </select>
         <Stepper value={qty(u)} label={`${item.name}, ${unit(u)}`} onChange={(v) => onChange(u, v)} />
       </div>
-      {others.length > 0 && <span className="muted">Also in cart: {others.map((p) => `${qty(p.unit)} ${unit(p.unit)}`).join(", ")}</span>}
+      {others.length > 0 && <span className="muted">{t("Also in cart: {x}", { x: others.map((p) => `${qty(p.unit)} ${unit(p.unit)}`).join(", ") })}</span>}
     </div>
   );
 }
@@ -267,7 +264,7 @@ function Stepper({ value, onChange, disabled, label }: { value: number; onChange
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <span className="stepper">
-      <button className="step" aria-label={`One less ${label}`} disabled={disabled || value <= 0} onClick={() => onChange(value - 1)}>
+      <button className="step" aria-label={t("One less {label}", { label: label })} disabled={disabled || value <= 0} onClick={() => onChange(value - 1)}>
         <Icon name="minus" size={18} />
       </button>
       <input
@@ -283,7 +280,7 @@ function Stepper({ value, onChange, disabled, label }: { value: number; onChange
           setDraft(null);
         }}
       />
-      <button className="step" aria-label={`One more ${label}`} disabled={disabled} onClick={() => onChange(value + 1)}>
+      <button className="step" aria-label={t("One more {label}", { label: label })} disabled={disabled} onClick={() => onChange(value + 1)}>
         <Icon name="plus" size={18} />
       </button>
     </span>
@@ -322,7 +319,7 @@ function CartContents({ dealer, priced, total, onClose }: { dealer: Dealer; pric
     mutationFn: () =>
       api<{ ok: boolean; dropped: string[] }>(`/dealers/${dealer.id}/cart`, {
         method: "POST",
-        body: { client_id: clientId, items: body },
+        body: { client_id: clientId, items: body, lang: chosenLang() ?? undefined },
       }),
     onSuccess: () => {
       cart.clear(dealer.id);
@@ -334,14 +331,14 @@ function CartContents({ dealer, priced, total, onClose }: { dealer: Dealer; pric
   return (
     <>
       <div className="sheet-head">
-        <h2 id="cart-title">Your order to {dealer.name}</h2>
+        <h2 id="cart-title">{t("Your order to {name}", { name: dealer.name })}</h2>
         {onClose && (
-          <button className="btn ghost" aria-label="Close" onClick={onClose}>
+          <button className="btn ghost" aria-label={t("Close")} onClick={onClose}>
             <Icon name="close" />
           </button>
         )}
       </div>
-      {!ok.length && <p className="note">Your cart is empty. Add items from the price list.</p>}
+      {!ok.length && <p className="note">{t("Your cart is empty. Add items from the price list.")}</p>}
       {ok.length > 0 && (
         <>
           <ul className="lines cart-lines">
@@ -350,7 +347,7 @@ function CartContents({ dealer, priced, total, onClose }: { dealer: Dealer; pric
                 <span className="line-name">
                   {l.item!.name}
                   <span className="muted">
-                    {rupees(l.pack!.price)} per {unit(l.unit)}
+                    {rupees(l.pack!.price)} {" "}{t("per")}{" "}{unit(l.unit)}
                     {l.unit !== l.item!.base_unit ? ` (${l.pack!.per} ${unit(l.item!.base_unit)})` : ""}
                   </span>
                 </span>
@@ -361,30 +358,28 @@ function CartContents({ dealer, priced, total, onClose }: { dealer: Dealer; pric
               </li>
             ))}
             <li className="total">
-              <span>Estimated total</span>
+              <span>{t("Estimated total")}</span>
               <span className="line-amount">{rupees(total / 100)}</span>
             </li>
           </ul>
           {gone.length > 0 && (
             <p className="hint warn-text">
-              Not included (out of stock or no longer sold): {gone.map((l) => l.item?.name ?? l.sku).join(", ")}.{" "}
+              {t("Not included (out of stock or no longer sold):")}{" "}{gone.map((l) => l.item?.name ?? l.sku).join(", ")}.{" "}
               <button className="link" onClick={() => gone.forEach((l) => cart.set(dealer.id, l.sku, l.unit, 0))}>
-                Remove
-              </button>
+                {t("Remove")}</button>
             </p>
           )}
-          <p className="hint">The assistant will show you the order in the chat. It is placed only when you reply YES there.</p>
+          <p className="hint">{t("The assistant will show you the order in the chat. It is placed only when you reply YES there.")}</p>
           {send.error && (
             <p className="error-text" role="alert">
-              {send.error instanceof ApiError ? send.error.message : "Could not send. Check your internet and try again."}
+              {send.error instanceof ApiError ? send.error.message : t("Could not send. Check your internet and try again.")}
             </p>
           )}
           <div className="sheet-actions">
             <button className="btn" onClick={() => cart.clear(dealer.id)} disabled={send.isPending}>
-              <Icon name="trash" size={18} /> Clear
-            </button>
+              <Icon name="trash" size={18} /> {" "}{t("Clear")}</button>
             <button className="btn primary grow" disabled={!ok.length || send.isPending} onClick={() => send.mutate()}>
-              {send.isPending ? "Sending…" : "Send order to chat"}
+              {send.isPending ? t("Sending…") : t("Send order to chat")}
             </button>
           </div>
         </>

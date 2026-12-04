@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { DOZEN_PIECES, matchProduct, parseQuantity, parseUnit, type LearningEvent, type ProductInput } from "@fmcg/catalogue";
 import type { CandidateLine, ExtractionContext, Extractor, Intent, Language } from "./extract";
-import { bill, CHOOSE_LANGUAGE, languageChoice, MESSAGES, priceList, qtyText, summary, type Messages, type ReplyLang } from "./messages";
+import { bill, CHOOSE_LANGUAGE, languageChoice, MESSAGES, priceList, qtyText, scriptLanguage, summary, type Messages, type ReplyLang } from "./messages";
 
 export const MAX_FAILED_ANSWERS = 2; // then the conversation goes to staff (flow C step 4)
 const MAX_CHOICES = 3;
@@ -430,21 +430,27 @@ export function cartMessage(items: CartItem[], products: ProductInput[], lang: R
   const dropped = items.filter((i) => !ok.includes(i)).map((i) => byId.get(i.sku)?.name ?? i.sku);
   const lines: CartLine[] = ok.map((i) => ({ action: "add", product_text: byId.get(i.sku)!.name, qty_text: String(i.qty), unit_text: i.unit, sku: i.sku }));
   const text = ok.map((i) => `${qtyText(m, i.qty, i.unit)} ${byId.get(i.sku)!.name}`).join("\n");
-  const extract: Extractor = async () => ({ intent: "order", language: lang === "ta" ? "ta" : "en", choice: 0, lines, model: "cart", prompt_version: "cart" });
+  const extract: Extractor = async () => ({ intent: "order", language: lang ?? "en", choice: 0, lines, model: "cart", prompt_version: "cart" });
   return { text, extract, dropped };
 }
 
 // ---- one retailer message ---------------------------------------------------------------------
 
 // Clear agreement only. A bare "ok" is how people acknowledge a message, so it never places an order.
-const YES = new Set(["yes", "y", "yes confirm", "confirm", "confirmed", "confirm order", "place order", "sari", "seri", "sariyana", "aama", "ama", "haan", "podunga", "anuppunga", "ஆம்", "ஆமா", "சரி"]);
+const YES = new Set(["yes", "y", "yes confirm", "confirm", "confirmed", "confirm order", "place order", "sari", "seri", "sariyana", "aama", "ama", "haan", "podunga", "anuppunga", "ஆம்", "ஆமா", "சரி",
+  // Hindi, Telugu, Malayalam (script and English letters)
+  "han", "haa", "ha ji", "haan ji", "ji haan", "theek hai", "thik hai", "bhej do", "हाँ", "हां", "हाँ जी", "ठीक है", "भेज दो",
+  "avunu", "avnu", "sare", "pampandi", "అవును", "సరే", "పంపండి",
+  "athe", "sheri", "shari", "ayakku", "അതെ", "ശരി", "അയയ്ക്കൂ"]);
 const ACK = new Set(["ok", "okay", "k", "kk", "ok ok", "oki", "okie", "oke", "done", "fine", "correct", "sure", "ஓகே", "👍", "👌", "🙏", "👍🏻", "👍🏼", "👍🏽"]);
-const NO = new Set(["no", "n", "nope", "illa", "illai", "ille", "venda", "vendam", "wrong", "இல்லை", "இல்ல", "வேண்டாம்"]);
-const STAFF = new Set(["staff", "talk to staff", "human", "agent", "manager", "call me", "ஊழியர்"]);
+const NO = new Set(["no", "n", "nope", "illa", "illai", "ille", "venda", "vendam", "wrong", "இல்லை", "இல்ல", "வேண்டாம்",
+  "nahi", "nahin", "na", "नहीं", "ना", "kadu", "vaddu", "ledu", "కాదు", "వద్దు", "లేదు", "alla", "വേണ്ട", "ഇല്ല", "അല്ല"]);
+const STAFF = new Set(["staff", "talk to staff", "human", "agent", "manager", "call me", "ஊழியர்", "स्टाफ", "స్టాఫ్", "സ്റ്റാഫ്"]);
 const norm = (t: string) => t.trim().toLowerCase().replace(/[.!?]+$/, "");
 
 /** Pure greetings ("hi", "vanakkam anna"): nothing to keep for after the language choice. Anything else may be an order. */
-const GREETING_WORDS = new Set(["hi", "hii", "hiii", "hello", "helo", "hai", "hey", "vanakkam", "vanakam", "namaste", "namaskaram", "anna", "akka", "sir", "madam", "bro", "boss", "thambi", "good", "morning", "evening", "afternoon", "gm", "ok", "okay", "வணக்கம்", "அண்ணா", "சார்"]);
+const GREETING_WORDS = new Set(["hi", "hii", "hiii", "hello", "helo", "hai", "hey", "vanakkam", "vanakam", "namaste", "namaskaram", "anna", "akka", "sir", "madam", "bro", "boss", "thambi", "good", "morning", "evening", "afternoon", "gm", "ok", "okay", "வணக்கம்", "அண்ணா", "சார்",
+  "namaskar", "bhaiya", "bhai", "ji", "chetta", "chechi", "garu", "नमस्ते", "नमस्कार", "भैया", "జీ", "నమస్కారం", "నమస్తే", "అన్నా", "గారు", "നമസ്കാരം", "ചേട്ടാ", "ചേച്ചി"]);
 const isSmallTalk = (text: string) => {
   const words = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
   return words.every((w) => GREETING_WORDS.has(w));
@@ -470,7 +476,8 @@ const singleChoice = (s: DraftState) => {
   return q?.kind === "product" && q.choices.length === 1 ? q : null;
 };
 
-const LIST_WORDS = new Set(["list", "price list", "pricelist", "rate list", "ratelist", "price", "prices", "rate", "rates", "menu", "items", "catalogue", "catalog", "stock list", "rate enna", "vilai", "vilai pattiyal", "பட்டியல்", "விலை", "விலைப் பட்டியல்", "விலை பட்டியல்"]);
+const LIST_WORDS = new Set(["list", "price list", "pricelist", "rate list", "ratelist", "price", "prices", "rate", "rates", "menu", "items", "catalogue", "catalog", "stock list", "rate enna", "vilai", "vilai pattiyal", "பட்டியல்", "விலை", "விலைப் பட்டியல்", "விலை பட்டியல்",
+  "rate list", "suchi", "सूची", "रेट लिस्ट", "दाम", "ధరలు", "ధరల జాబితా", "വില", "വിലവിവരപ്പട്ടിക"]);
 
 const listFor = (m: Messages | null, deps: Deps) =>
   priceList(
@@ -532,9 +539,9 @@ async function turn(prev: DraftState, text: string, deps: Deps): Promise<TurnRes
     // ask once more at most. Several such messages are kept together.
     const held = isSmallTalk(text) ? state.held : state.held ? `${state.held}\n${text}` : text;
     if (state.lang_asks < 2) return say({ ...state, held, lang_asks: state.lang_asks + 1 }, CHOOSE_LANGUAGE);
-    // Still no choice: Tamil script gets Tamil, anything else English (both can switch later),
+    // Still no choice: the script they write in picks the language, else English (they can switch later),
     // and what they sent earlier is handled now instead of being dropped.
-    state = { ...state, lang: /[஀-௿]/.test(`${held ?? ""} ${text}`) ? "ta" : "en", held: null };
+    state = { ...state, lang: scriptLanguage(`${held ?? ""} ${text}`) ?? "en", held: null };
     if (held) {
       const next = await turn(state, held, deps);
       return { ...next, learn: [...ch.learn, ...next.learn], reply: next.reply === null ? null : `${msgs(state).languageSet}\n\n${next.reply}` };

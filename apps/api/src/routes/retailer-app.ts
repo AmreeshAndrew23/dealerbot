@@ -27,7 +27,9 @@ import {
   runRetailerTurn,
   saveDraft,
   setOwnerMode,
+  REPLY_LANGS,
   type Extractor,
+  type ReplyLang,
 } from "@fmcg/orders";
 import { verifyPassword } from "../auth/password";
 import {
@@ -276,12 +278,19 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
    * One retailer message to one dealer, answered by the assistant (or left for staff). client_id
    * makes a retry safe: the same id is stored and answered once.
    */
-  async function chatTurn(req: FastifyRequest, s: RetailerSession, text: string, clientId: string, cart?: (lang: "en" | "ta" | null) => { text: string; extract: Extractor }) {
+  async function chatTurn(
+    req: FastifyRequest,
+    s: RetailerSession,
+    text: string,
+    clientId: string,
+    appLang: ReplyLang | undefined,
+    cart?: (lang: ReplyLang | null) => { text: string; extract: Extractor },
+  ) {
     return inLane(`${s.tenantId}:${s.retailerId}`, async () => {
       // A cart is written out as the message the shop sees in its chat (in its reply language).
       const conv = await conversationOf(s);
       const before = conv ? await withTx((tx) => loadDraft(tx, s.tenantId, conv)) : null;
-      const c = cart?.(before?.lang ?? null);
+      const c = cart?.(appLang ?? before?.lang ?? null);
       const body = c?.text ?? text;
       const rec = await withTx(async (tx) => {
         const accountId = await ensureDirectChannel(tx, s.tenantId, "app", null);
@@ -292,11 +301,19 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
       const replyKey = `app:${clientId}:reply`;
       try {
         // Staff handed the chat back on the dashboard: the retailer's unconfirmed items are kept.
-        const state = resumeAfterStaff((await withTx((tx) => loadDraft(tx, s.tenantId, rec.conversationId))) ?? newDraft());
+        let state = resumeAfterStaff((await withTx((tx) => loadDraft(tx, s.tenantId, rec.conversationId))) ?? newDraft());
+        let said = body;
+        // The shop picked a language in the app menu: replies follow it and the chat never asks.
+        // Anything held back while the chat waited for a language choice is read now with this message.
+        if (appLang && state.lang !== appLang) {
+          if (state.lang === null && state.held) said = `${state.held}
+${body}`;
+          state = { ...state, lang: appLang, held: null };
+        }
         const turn = await runRetailerTurn({
           tenant: { id: s.tenantId, name: s.tenantName },
           state,
-          text: body,
+          text: said,
           shopName: s.shopName,
           retailerName: s.contactName ?? undefined,
           channel: "app",
@@ -324,11 +341,15 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
   app.post("/v1/app/dealers/:dealer/messages", async (req) => {
     const { s } = await dealerFrom(req);
     const body = parse(
-      z.object({ text: z.string().max(2000).transform(cleanChatText).pipe(z.string().min(1, "Type a message first.")), client_id: z.string().uuid() }),
+      z.object({
+        text: z.string().max(2000).transform(cleanChatText).pipe(z.string().min(1, "Type a message first.")),
+        client_id: z.string().uuid(),
+        lang: z.enum(REPLY_LANGS).optional(),
+      }),
       req.body,
     );
     if (!allowChat(`${s.tenantId}|${s.retailerId}`)) throw new ApiError(429, "RATE_LIMITED", "You are sending messages very fast. Please wait a minute and try again.");
-    return chatTurn(req, s, body.text, body.client_id);
+    return chatTurn(req, s, body.text, body.client_id, body.lang);
   });
 
   /**
@@ -375,6 +396,7 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
     const body = parse(
       z.object({
         client_id: z.string().uuid(),
+        lang: z.enum(REPLY_LANGS).optional(),
         items: z.array(z.object({ sku: z.string().min(1).max(40), unit: z.string().min(1).max(20), qty: z.number().int().positive().max(100_000) })).min(1).max(100),
       }),
       req.body,
@@ -383,7 +405,7 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
     const products = await withTenantTx(s.tenantId, (tx) => listProducts(tx, { activeOnly: true }));
     const probe = cartMessage(body.items, products, null);
     if (!probe.text) throw new ApiError(422, "CART_EMPTY", "These items are no longer in the price list. Please pick them again.");
-    const r = await chatTurn(req, s, probe.text, body.client_id, (lang) => cartMessage(body.items, products, lang));
+    const r = await chatTurn(req, s, probe.text, body.client_id, body.lang, (lang) => cartMessage(body.items, products, lang));
     return { ...r, dropped: probe.dropped };
   });
 

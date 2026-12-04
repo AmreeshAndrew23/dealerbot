@@ -23,7 +23,8 @@
     "dev:web": "pnpm --filter @fmcg/web dev",
     "dev:shop": "pnpm --filter @fmcg/shop dev",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/shop/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/shop/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit",
+    "i18n": "node packages/i18n/scripts/i18n.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",

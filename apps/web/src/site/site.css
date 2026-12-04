@@ -197,3 +197,6 @@
   .site-foot-grid { grid-template-columns: 1fr 1fr; }
   .site-foot-grid > div:first-child { grid-column: 1 / -1; }
 }
+
+/* Language menu in the website header (3 Dec 2026). */
+.site-lang { font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(28,47,110,.25); background: transparent; color: inherit; min-height: 36px; }

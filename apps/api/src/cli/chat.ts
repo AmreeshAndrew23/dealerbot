@@ -23,7 +23,7 @@ import { stdin, stdout } from "node:process";
 import { getConfig, repoRoot } from "@fmcg/config";
 import { closePool, withTenantTx, withTx } from "@fmcg/db";
 import { listProducts } from "@fmcg/catalogue";
-import { newDraft, runRetailerTurn } from "@fmcg/orders";
+import { newDraft, REPLY_LANGS, runRetailerTurn, type ReplyLang } from "@fmcg/orders";
 import { resolveTenant } from "./tenant";
 
 const { values } = parseArgs({
@@ -35,8 +35,8 @@ const { values } = parseArgs({
     debug: { type: "boolean", default: false },
   },
 });
-if (values.lang && values.lang !== "en" && values.lang !== "ta") {
-  console.error("--lang must be en or ta");
+if (values.lang && !(REPLY_LANGS as readonly string[]).includes(values.lang)) {
+  console.error(`--lang must be one of ${REPLY_LANGS.join(", ")}`);
   process.exit(1);
 }
 
@@ -79,7 +79,7 @@ const log = (o: Record<string, unknown>) => {
   }
 };
 
-let state = newDraft((values.lang as "en" | "ta" | undefined) ?? null);
+let state = newDraft((values.lang as ReplyLang | undefined) ?? null);
 console.log(`${first.tenant.name} order assistant (${first.products.length} products, extraction by ${cfg.OPENAI_MODEL})`);
 console.log("Type as a retailer, in any language. /reset = new order, /lang = choose language again, /exit = quit.");
 console.log(`Turns are logged to ${path.relative(repoRoot, logFile)}\n`);

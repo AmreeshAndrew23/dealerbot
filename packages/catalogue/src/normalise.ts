@@ -3,12 +3,13 @@
 
 const TAMIL_DIGITS = "௦௧௨௩௪௫௬௭௮௯";
 
-/** Lower-case, NFC, Tamil digits -> ASCII, "Rs10"/"₹10" -> "10", "250g" -> "250 g", punctuation -> space. */
+/** Lower-case, NFC, Tamil/Devanagari/Telugu/Malayalam digits -> ASCII, "Rs10"/"₹10" -> "10", "250g" -> "250 g", punctuation -> space. */
 export function normaliseText(s: string): string {
   return s
     .normalize("NFC")
     .toLowerCase()
     .replace(/[௦-௯]/g, (d) => String(TAMIL_DIGITS.indexOf(d)))
+    .replace(/[०-९౦-౯൦-൯]/g, (d) => String((d.charCodeAt(0) & 0xf) - 6))
     .replace(/(?:\brs\.?|₹)\s*(?=\d)/g, " ")
     .replace(/(\d)([a-z])/g, "$1 $2")
     .replace(/([a-z])(\d)/g, "$1 $2")
@@ -159,6 +160,15 @@ const NUMBER_WORDS: Record<string, number> = {
   // Tamil script
   "ஒன்று": 1, "ஒரு": 1, "இரண்டு": 2, "ரெண்டு": 2, "மூன்று": 3, "நான்கு": 4, "நாலு": 4, "ஐந்து": 5, "அஞ்சு": 5,
   "ஆறு": 6, "ஏழு": 7, "எட்டு": 8, "ஒன்பது": 9, "பத்து": 10,
+  // Hindi (English letters and Devanagari)
+  ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6, chah: 6, saat: 7, sat: 7, aath: 8, nau: 9, das: 10,
+  "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "दर्जन": 12,
+  // Telugu (English letters and script)
+  okati: 1, okka: 1, oka: 1, moodu: 3, mudu: 3, nalugu: 4, naalugu: 4, aidu: 5, edu: 7, enimidi: 8, tommidi: 9, padi: 10,
+  "ఒకటి": 1, "ఒక": 1, "రెండు": 2, "మూడు": 3, "నాలుగు": 4, "ఐదు": 5, "ఆరు": 6, "ఏడు": 7, "ఎనిమిది": 8, "తొమ్మిది": 9, "పది": 10,
+  // Malayalam (English letters and script)
+  moonnu: 3, anchu: 5, onpathu: 9,
+  "ഒന്ന്": 1, "ഒരു": 1, "രണ്ട്": 2, "മൂന്ന്": 3, "നാല്": 4, "അഞ്ച്": 5, "ആറ്": 6, "ഏഴ്": 7, "എട്ട്": 8, "ഒമ്പത്": 9, "പത്ത്": 10,
 };
 
 /** Whole positive quantity from "2", "௨", "rendu", "two"; null when unclear (asks the retailer). */
@@ -181,6 +191,13 @@ const UNIT_WORDS: Record<string, string> = {
   katta: "BUNDLE", kattu: "BUNDLE", bundle: "BUNDLE", bundles: "BUNDLE", bdl: "BUNDLE", "கட்டு": "BUNDLE",
   strip: "STRIP", strips: "STRIP", tray: "TRAY", trays: "TRAY",
   dozen: "DOZEN", dozens: "DOZEN", dz: "DOZEN", doz: "DOZEN",
+  // Hindi
+  peti: "BOX", "पेटी": "BOX", "डिब्बा": "BOX", "डब्बा": "BOX", "बॉक्स": "BOX", "केस": "CASE", "कार्टन": "CASE", "पीस": "PCS", "पैकेट": "PCS",
+  "बंडल": "BUNDLE", darjan: "DOZEN", "दर्जन": "DOZEN",
+  // Telugu
+  pette: "BOX", "పెట్టె": "BOX", "డబ్బా": "BOX", "బాక్స్": "BOX", "కేస్": "CASE", "పీస్": "PCS", "ప్యాకెట్": "PCS", "కట్ట": "BUNDLE", "డజన్": "DOZEN",
+  // Malayalam
+  "പെട്ടി": "BOX", "ബോക്സ്": "BOX", "കേസ്": "CASE", "പീസ്": "PCS", "പാക്കറ്റ്": "PCS", "കെട്ട്": "BUNDLE", "ഡസൻ": "DOZEN",
 };
 
 /** "1 dozen" means 12 pieces even when no DOZEN pack is defined. */

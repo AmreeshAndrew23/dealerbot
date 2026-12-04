@@ -22,7 +22,7 @@ export const openAiTranscriber: Transcriber = async (audio, mime, hint, signal) 
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(audio)], { type: mime }), `voice.${AUDIO_EXT[mime] ?? "webm"}`);
   form.append("model", cfg.OPENAI_TRANSCRIBE_MODEL);
-  // No language is forced: shops speak English, Tamil or a mix. The hint only describes the
+  // No language is forced: shops speak English, Tamil, Telugu, Hindi, Malayalam or a mix. The hint only describes the
   // speaker (see transcriptionHint: no product names).
   form.append("prompt", hint);
   form.append("response_format", "json");
@@ -44,5 +44,5 @@ export const openAiTranscriber: Transcriber = async (audio, mime, hint, signal) 
  * reads loose spellings and the dealer's approved aliases.
  */
 export function transcriptionHint(): string {
-  return "A shop owner in Tamil Nadu speaking English, Tamil or Tanglish. Write only the words actually spoken; if nothing is said, return nothing.";
+  return "A shop owner in India speaking English, Tamil, Telugu, Hindi or Malayalam, or a mix. Write only the words actually spoken; if nothing is said, return nothing.";
 }

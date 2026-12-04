@@ -23,9 +23,9 @@ describe.skipIf(!enabled)("Live desk (integration)", () => {
     const k = res.cookies.find((x) => x.name === "fmcg_session");
     return k ? `fmcg_session=${k.value}` : "";
   };
-  const get = (cookie: string, url: string) => app.inject({ method: "GET", url, headers: { cookie } });
-  const post = (cookie: string, url: string, payload: unknown, headers: Record<string, string> = {}) =>
-    app.inject({ method: "POST", url, headers: { cookie, ...headers }, payload: payload as object });
+  const get = (cookie: string | undefined, url: string) => app.inject({ method: "GET", url, headers: { cookie: cookie ?? "" } });
+  const post = (cookie: string | undefined, url: string, payload: unknown, headers: Record<string, string> = {}) =>
+    app.inject({ method: "POST", url, headers: { cookie: cookie ?? "", ...headers }, payload: payload as object });
 
   async function login(email: string, name: string, tenant: string, role: string) {
     const { hashPassword } = await import("../src/auth/password");

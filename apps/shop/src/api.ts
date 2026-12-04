@@ -1,3 +1,4 @@
+import { t } from "@fmcg/i18n";
 // Fetch wrapper and types for the customer app routes (/v1/app). Errors follow the API's error envelope.
 
 export class ApiError extends Error {
@@ -26,7 +27,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   if (!res.ok) {
     const e = json?.error ?? {};
-    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, e.message ?? "Something went wrong. Please try again.");
+    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, t(e.message ?? "Something went wrong. Please try again."));
   }
   return json as T;
 }
@@ -55,7 +56,7 @@ export interface Me {
 /** An order summary or a placed order in an assistant reply, drawn as a card (made by code, not the model). */
 export interface OrderCard {
   kind: "summary" | "placed";
-  lang: "en" | "ta";
+  lang: string;
   order_number: string | null;
   updated: boolean;
   lines: Array<{ name: string; qty: string; rate: string; amount: string }>;

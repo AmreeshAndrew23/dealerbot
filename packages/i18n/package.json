@@ -1,0 +1,24 @@
+{
+  "name": "@fmcg/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Screen languages for the website, dealer dashboard, shop app and app admin: English, Tamil, Telugu, Hindi, Malayalam.",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./fonts": "./src/fonts.ts"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-devanagari": "5.1.1",
+    "@fontsource/noto-sans-malayalam": "5.1.1",
+    "@fontsource/noto-sans-tamil": "5.1.1",
+    "@fontsource/noto-sans-telugu": "5.1.1"
+  },
+  "peerDependencies": {
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.17",
+    "react": "18.3.1"
+  }
+}

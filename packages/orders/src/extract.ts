@@ -7,10 +7,11 @@ import { z } from "zod";
 import { getConfig } from "@fmcg/config";
 import { cleanChatText, fenceSafe } from "./sanitize";
 
-export const EXTRACTION_PROMPT_VERSION = "extract-v4";
+export const EXTRACTION_PROMPT_VERSION = "extract-v5";
 
 export const INTENTS = ["order", "confirm", "cancel_order", "greeting", "thanks", "question", "order_status", "talk_to_staff", "other"] as const;
-export const LANGUAGES = ["en", "tanglish", "ta"] as const;
+/** "tanglish" = any Indian language typed in English letters (Tanglish, Hinglish, ...). */
+export const LANGUAGES = ["en", "tanglish", "ta", "te", "hi", "ml"] as const;
 export type Intent = (typeof INTENTS)[number];
 export type Language = (typeof LANGUAGES)[number];
 
@@ -45,17 +46,17 @@ export type Extractor = (
   signal?: AbortSignal,
 ) => Promise<Extraction & { model: string; prompt_version: string }>;
 
-const SYSTEM = `You read WhatsApp messages from small shop owners in Tamil Nadu ordering stock from their distributor.
-Messages mix English, Tamil script and Tanglish (Tamil in English letters), with short forms and spelling mistakes.
+const SYSTEM = `You read chat messages from small shop owners in India ordering stock from their distributor.
+Messages mix English with Tamil, Telugu, Hindi or Malayalam, in their own script or in English letters (Tanglish, Hinglish...), with short forms and spelling mistakes.
 
 Return JSON with:
-- intent: "order" (adding/changing/removing items), "confirm" (agreeing to the order summary: yes, seri, sari, podunga, anuppunga, confirm, ஆமா, சரி; a bare "ok" or "👍" is "other"), "cancel_order" (drop the whole order), "greeting", "thanks", "question" (asks about price, stock, delivery, credit, offers...), "order_status" (asks what happened to an order they already placed: "where is my order", "en order enna aachu", "order vandhucha", "status"), "talk_to_staff" (wants a person), or "other".
-- language: "ta" if mostly Tamil script, "tanglish" if Tamil words in English letters, else "en".
+- intent: "order" (adding/changing/removing items), "confirm" (agreeing to the order summary: yes, seri, sari, podunga, anuppunga, confirm, ஆமா, சரி, haan, theek hai, bhej do, हाँ, avunu, sare, అవును, sheri, athe, ശരി; a bare "ok" or "👍" is "other"), "cancel_order" (drop the whole order), "greeting", "thanks", "question" (asks about price, stock, delivery, credit, offers...), "order_status" (asks what happened to an order they already placed: "where is my order", "en order enna aachu", "order vandhucha", "mera order kahan hai", "na order emaindi", "ente order evide", "status"), "talk_to_staff" (wants a person), or "other".
+- language: "ta", "te", "hi" or "ml" if mostly Tamil, Telugu, Hindi (Devanagari) or Malayalam script; "tanglish" if Indian-language words in English letters; else "en".
 - lines: one per product mentioned:
-  - action: "add" (new item or "innum"/"more"/"extra"), "set" (change an existing quantity: "make it", "change to", "pathila", "matthunga", "only 2"), "remove" ("vendam", "venda", "remove", "cancel <item>", "eduthudunga").
-  - product_text: the product words as written, including size or price ("10", "30", "250g", "big"). Keep brand short forms ("gd", "mb") as written. Drop filler words (anna, bro, sir, venum, kudunga, anuppunga, please).
-  - qty_text: quantity as written ("2", "rendu", "இரண்டு", "oru"), or "".
-  - unit_text: pack word as written ("case", "cs", "box", "bx", "petti", "dabba", "pkt", "pcs", "katta", "dozen"), or "". For "2cs" or "5bx" split into qty and unit.
+  - action: "add" (new item or "innum"/"more"/"extra"), "set" (change an existing quantity: "make it", "change to", "pathila", "matthunga", "only 2", "kar do", "maarchandi", "aakku"), "remove" ("vendam", "venda", "remove", "cancel <item>", "eduthudunga", "nahi chahiye", "hata do", "vaddu", "teeseyandi", "maattu").
+  - product_text: the product words as written, including size or price ("10", "30", "250g", "big"). Keep brand short forms ("gd", "mb") as written. Drop filler words (anna, bro, sir, venum, kudunga, anuppunga, please, bhaiya, chahiye, dena, kavali, ivvandi, chetta, venam, tharu).
+  - qty_text: quantity as written ("2", "rendu", "இரண்டு", "oru", "do", "दो", "రెండు", "randu", "രണ്ട്"), or "".
+  - unit_text: pack word as written ("case", "cs", "box", "bx", "petti", "peti", "dabba", "pette", "pkt", "pcs", "katta", "dozen", "दर्जन", "డబ్బా", "പെട്ടി"), or "". For "2cs" or "5bx" split into qty and unit.
 - choice: if the message answers the pending question (by number, by name, "first one", "mudhal", "rendavadhu", "big one", "case"), the 1-based number of the option it picks; otherwise 0.
 
 Never invent products, quantities or units that are not in the message.

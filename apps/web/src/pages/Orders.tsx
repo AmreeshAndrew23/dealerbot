@@ -12,55 +12,56 @@ import { fmtFull, fmtPhone, fmtRelativeDay, fmtTime } from "../format";
 import { Icon } from "../icons";
 import { useWide } from "../hooks";
 import { faceColour, firstInitial, fmtWait, useLive, useNow, usePresence, waitTone, type ActivityEvent, type OrderStats } from "../live";
+import { t, tk, tn, locale } from "@fmcg/i18n";
 
 const STATUS: Record<OrderStatus, { label: string; tone: string }> = {
-  READY_FOR_REVIEW: { label: "To check", tone: "human" },
-  APPROVED: { label: "Accepted · waiting for Tally", tone: "ok" },
-  EXPORTING: { label: "Sending to Tally", tone: "bot" },
-  EXPORTED: { label: "In Tally", tone: "ok" },
-  EXPORT_UNCERTAIN: { label: "Checking Tally", tone: "human" },
-  EXPORT_FAILED: { label: "Tally rejected", tone: "bad" },
-  REJECTED: { label: "Rejected", tone: "bad" },
-  CANCELLED: { label: "Cancelled", tone: "neutral" },
-  EXPIRED: { label: "Expired", tone: "neutral" },
+  READY_FOR_REVIEW: { label: tk("To check"), tone: "human" },
+  APPROVED: { label: tk("Accepted · waiting for Tally"), tone: "ok" },
+  EXPORTING: { label: tk("Sending to Tally"), tone: "bot" },
+  EXPORTED: { label: tk("In Tally"), tone: "ok" },
+  EXPORT_UNCERTAIN: { label: tk("Checking Tally"), tone: "human" },
+  EXPORT_FAILED: { label: tk("Tally rejected"), tone: "bad" },
+  REJECTED: { label: tk("Rejected"), tone: "bad" },
+  CANCELLED: { label: tk("Cancelled"), tone: "neutral" },
+  EXPIRED: { label: tk("Expired"), tone: "neutral" },
 };
 const ACCEPTED: OrderStatus[] = ["APPROVED", "EXPORTING", "EXPORT_UNCERTAIN", "EXPORT_FAILED", "EXPORTED"];
 
 const TABS = [
-  { key: "review", label: "To check", statuses: ["READY_FOR_REVIEW"] },
-  { key: "approved", label: "Accepted", statuses: ACCEPTED as string[] },
-  { key: "closed", label: "Closed", statuses: ["REJECTED", "CANCELLED", "EXPIRED"] },
-  { key: "all", label: "All", statuses: [] as string[] },
+  { key: "review", label: tk("To check"), statuses: ["READY_FOR_REVIEW"] },
+  { key: "approved", label: tk("Accepted"), statuses: ACCEPTED as string[] },
+  { key: "closed", label: tk("Closed"), statuses: ["REJECTED", "CANCELLED", "EXPIRED"] },
+  { key: "all", label: tk("All"), statuses: [] as string[] },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-const UNIT: Record<string, string> = { CASE: "case", BOX: "box", PCS: "pcs", BUNDLE: "bundle", DOZEN: "dozen" };
-const unit = (u: string) => UNIT[u] ?? u.toLowerCase();
+const UNIT: Record<string, string> = { CASE: tk("case"), BOX: tk("box"), PCS: tk("pcs"), BUNDLE: tk("bundle"), DOZEN: tk("dozen") };
+const unit = (u: string) => (UNIT[u] ? t(UNIT[u]) : u.toLowerCase());
 const num = (s: string) => String(Number(s));
 export const rupees = (v: string) => "₹" + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rupeesRound = (v: string) => "₹" + Math.round(Number(v)).toLocaleString("en-IN");
 /** "ORD-001042" → "1042": the big number on a slip; the full number stays in small type. */
 const shortNo = (n: string) => String(Number(n.replace(/\D/g, "")) || n);
-const CHANNEL: Record<string, string> = { app: "app", whatsapp: "WhatsApp", whatsapp_test: "WhatsApp test", terminal: "test" };
+const CHANNEL: Record<string, string> = { app: tk("app"), whatsapp: "WhatsApp", whatsapp_test: tk("WhatsApp test"), terminal: tk("test") };
 const since = (o: { confirmed_at: string | null; created_at: string }) => Date.parse(o.confirmed_at ?? o.created_at);
 
 const ACTION_TEXT: Record<string, string> = {
-  "order.confirmed_by_retailer": "Shop sent the order",
-  "order.changed_by_retailer": "Shop changed the order (new version)",
-  "order.approved": "Accepted",
-  "order.rejected": "Rejected",
-  "order.cancelled": "Cancelled",
+  "order.confirmed_by_retailer": tk("Shop sent the order"),
+  "order.changed_by_retailer": tk("Shop changed the order (new version)"),
+  "order.approved": tk("Accepted"),
+  "order.rejected": tk("Rejected"),
+  "order.cancelled": tk("Cancelled"),
 };
 
 export function StatusBadge({ s }: { s: OrderStatus }) {
   const st = STATUS[s] ?? { label: s, tone: "neutral" };
-  return <span className={`badge ${st.tone}`}>{st.label}</span>;
+  return <span className={`badge ${st.tone}`}>{t(st.label)}</span>;
 }
 
 /** True while the person types in a field: keyboard shortcuts stay out of the way. */
 const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+  const tv = e.target as HTMLElement | null;
+  return !!tv && (tv.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(tv.tagName));
 };
 
 export function OrdersPage() {
@@ -76,13 +77,13 @@ export function OrdersPage() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   useEffect(() => {
-    const t = window.setTimeout(() => setQ(search.trim()), 250);
-    return () => window.clearTimeout(t);
+    const tv = window.setTimeout(() => setQ(search.trim()), 250);
+    return () => window.clearTimeout(tv);
   }, [search]);
   const searchBox = useRef<HTMLInputElement>(null);
   // Shop groups the person folded away (by shop key), outside "To check".
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
-  const statuses = TABS.find((t) => t.key === tab)!.statuses;
+  const statuses = TABS.find((tv) => tv.key === tab)!.statuses;
   const params = new URLSearchParams({ limit: "100" });
   if (statuses.length) params.set("status", statuses.join(","));
   if (q) params.set("q", q);
@@ -95,7 +96,7 @@ export function OrdersPage() {
   const stats = useQuery({ queryKey: ["orders-stats"], queryFn: () => api<OrderStats>("/v1/orders/stats"), refetchInterval: 60_000 });
   const presence = usePresence();
   const counts = list.data?.counts ?? {};
-  const countOf = (t: (typeof TABS)[number]) => (t.statuses.length ? t.statuses.reduce((n, s) => n + (counts[s] ?? 0), 0) : Object.values(counts).reduce((a, b) => a + b, 0));
+  const countOf = (tv: (typeof TABS)[number]) => (tv.statuses.length ? tv.statuses.reduce((n, s) => n + (counts[s] ?? 0), 0) : Object.values(counts).reduce((a, b) => a + b, 0));
   // To check: one queue, the order waiting longest first. Other lists: grouped by shop, the shop
   // with the newest order first, newest order first inside each shop.
   const grouped = tab !== "review";
@@ -123,8 +124,8 @@ export function OrdersPage() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 5000);
-    return () => window.clearTimeout(t);
+    const tv = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(tv);
   }, [toast]);
   // On a computer the first order opens by itself.
   const first = orders[0]?.id;
@@ -171,7 +172,7 @@ export function OrdersPage() {
     const ms = now - since(o);
     const tone = waiting ? waitTone(ms) : "";
     const v = viewers(o.id);
-    const status = waiting ? null : ACCEPTED.includes(o.status) ? <span className="mini-stamp">Accepted</span> : <StatusBadge s={o.status} />;
+    const status = waiting ? null : ACCEPTED.includes(o.status) ? <span className="mini-stamp">{t("Accepted")}</span> : <StatusBadge s={o.status} />;
     return (
       <Link key={o.id} to={`/orders/${o.id}`} className={`slip${inGroup ? " in-group" : ""}${o.id === id ? " active" : ""}${waiting ? "" : " done"}`}>
         <span className="slip-no">{shortNo(o.order_number)}</span>
@@ -179,7 +180,7 @@ export function OrdersPage() {
           {inGroup ? `${fmtRelativeDay(at)}${fmtRelativeDay(at) === fmtTime(at) ? "" : `, ${fmtTime(at)}`}` : o.retailer_name}
         </span>
         {waiting ? (
-          <span className={`slip-time ${tone}`} title={`Waiting since ${fmtFull(at)}`}>
+          <span className={`slip-time ${tone}`} title={t("Waiting since {at}", { at: fmtFull(at) })}>
             {fmtWait(ms)}
           </span>
         ) : inGroup ? (
@@ -190,7 +191,7 @@ export function OrdersPage() {
           </span>
         )}
         <span className="slip-meta">
-          {[inGroup ? null : (o.shop_area ?? o.shop_city), CHANNEL[o.channel] ?? o.channel, `${o.line_count} item${o.line_count === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+          {[inGroup ? null : (o.shop_area ?? o.shop_city), CHANNEL[o.channel] ? t(CHANNEL[o.channel]!) : o.channel, o.line_count === 1 ? t("1 item") : t("{n} items", { n: o.line_count })].filter(Boolean).join(" · ")}
         </span>
         <span className="slip-total">{rupeesRound(o.total)}</span>
         {!waiting && !inGroup && <span className="slip-foot">{status}</span>}
@@ -200,7 +201,7 @@ export function OrdersPage() {
           </span>
         )}
         {v.length > 0 && (
-          <span className="slip-who" title={`${v.map((p) => p.display_name).join(", ")} looking at this`}>
+          <span className="slip-who" title={t("{x} looking at this", { x: v.map((p) => p.display_name).join(", ") })}>
             {v.map((p) => (
               <span key={p.id} className="face sm" style={{ background: faceColour(p.id) }}>
                 {firstInitial(p.display_name)}
@@ -221,25 +222,24 @@ export function OrdersPage() {
       <div className="desk-top">
         <div className="desk-head">
           <div>
-            <h1 className="page-title">Orders</h1>
+            <h1 className="page-title">{t("Orders")}</h1>
             <p>
-              {me.tenant?.name} · {new Date(now).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+              {me.tenant?.name} · {new Date(now).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
             </p>
           </div>
           <span className="sp" />
-          <button className="btn small" onClick={() => setHelp(true)} title="Keyboard shortcuts">
-            <kbd>?</kbd> Shortcuts
-          </button>
+          <button className="btn small" onClick={() => setHelp(true)} title={t("Keyboard shortcuts")}>
+            <kbd>?</kbd> {" "}{t("Shortcuts")}</button>
         </div>
         <div className="talkers">
           <div className="talker hot">
-            <span className="talker-l">To check now</span>
+            <span className="talker-l">{t("To check now")}</span>
             <span className="talker-n">{s?.to_check ?? "–"}</span>
-            <span className="talker-s">{s ? (s.to_check === 0 ? "All clear" : `${s.new_last_10_min} new in the last 10 min`) : " "}</span>
+            <span className="talker-s">{s ? (s.to_check === 0 ? t("All clear") : t("{new_last_10_min} new in the last 10 min", { new_last_10_min: s.new_last_10_min })) : " "}</span>
           </div>
           {s?.oldest_order ? (
             <Link to={`/orders/${s.oldest_order.id}`} className={`talker${waitTone(oldestMs) === "late" ? " late very" : waitTone(oldestMs) === "mid" ? " late" : ""}`}>
-              <span className="talker-l">Oldest waiting</span>
+              <span className="talker-l">{t("Oldest waiting")}</span>
               <span className="talker-n mono">{fmtWait(oldestMs)}</span>
               <span className="talker-s">
                 {shortNo(s.oldest_order.order_number)} · {s.oldest_order.retailer_name}
@@ -247,27 +247,27 @@ export function OrdersPage() {
             </Link>
           ) : (
             <div className="talker">
-              <span className="talker-l">Oldest waiting</span>
+              <span className="talker-l">{t("Oldest waiting")}</span>
               <span className="talker-n">–</span>
-              <span className="talker-s">Nothing waiting</span>
+              <span className="talker-s">{t("Nothing waiting")}</span>
             </div>
           )}
           <div className="talker minor">
-            <span className="talker-l">Avg time to accept</span>
+            <span className="talker-l">{t("Avg time to accept")}</span>
             <span className="talker-n">{avgMin != null ? `${avgMin} min` : "–"}</span>
             <span className={`talker-s${avgMin != null && avgWeek != null && avgMin <= avgWeek ? " good" : ""}`}>
-              {avgMin == null ? "None accepted yet today" : avgWeek == null ? "Today" : avgMin <= avgWeek ? `Faster than last week (${avgWeek} min)` : `Last week ${avgWeek} min`}
+              {avgMin == null ? t("None accepted yet today") : avgWeek == null ? t("Today") : avgMin <= avgWeek ? t("Faster than last week ({avgWeek} min)", { avgWeek: avgWeek }) : t("Last week {avgWeek} min", { avgWeek: avgWeek })}
             </span>
           </div>
           <div className="talker">
-            <span className="talker-l">Accepted today</span>
+            <span className="talker-l">{t("Accepted today")}</span>
             <span className="talker-n">{s?.accepted_today ?? "–"}</span>
-            <span className="talker-s">{s ? `${s.shops_ordered_today} of ${s.shops_active} shops ordered` : " "}</span>
+            <span className="talker-s">{s ? t("{shops_ordered_today} of {shops_active} shops ordered", { shops_ordered_today: s.shops_ordered_today, shops_active: s.shops_active }) : " "}</span>
           </div>
           <div className="talker minor">
-            <span className="talker-l">Value today</span>
+            <span className="talker-l">{t("Value today")}</span>
             <span className="talker-n">{s ? rupeesRound(s.value_today) : "–"}</span>
-            <span className="talker-s">Orders sent today</span>
+            <span className="talker-s">{t("Orders sent today")}</span>
           </div>
         </div>
       </div>
@@ -276,20 +276,19 @@ export function OrdersPage() {
         {/* ---- queue ---- */}
         <div className="desk-col list">
           <div className="pane-h">
-            <h2>Queue</h2>
+            <h2>{t("Queue")}</h2>
             <span className="sp" />
             <span className="hint">
-              <kbd>J</kbd> <kbd>K</kbd> move
-            </span>
+              <kbd>J</kbd> <kbd>K</kbd> {" "}{t("move")}</span>
           </div>
           <label className="search queue-search">
             <Icon name="search" size={16} />
-            <span className="sr-only">Search orders</span>
+            <span className="sr-only">{t("Search orders")}</span>
             <input
               ref={searchBox}
               className="input"
               type="search"
-              placeholder="Search shop or order no.   /"
+              placeholder={t("Search shop or order no.   /")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -299,20 +298,20 @@ export function OrdersPage() {
               onKeyDown={(e) => e.key === "Escape" && (setSearch(""), e.currentTarget.blur())}
             />
           </label>
-          <div className="tabs" role="tablist" aria-label="Order queue">
-            {TABS.map((t) => (
-              <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} title={t.key === "closed" ? "Rejected, cancelled or expired" : undefined}>
-                {t.label}
-                {t.key !== "all" && <span className="count">· {countOf(t)}</span>}
+          <div className="tabs" role="tablist" aria-label={t("Order queue")}>
+            {TABS.map((tv) => (
+              <button key={tv.key} role="tab" aria-selected={tab === tv.key} onClick={() => setTab(tv.key)} title={tv.key === "closed" ? t("Rejected, cancelled or expired") : undefined}>
+                {t(tv.label)}
+                {tv.key !== "all" && <span className="count">· {countOf(tv)}</span>}
               </button>
             ))}
           </div>
           <div className="queue">
-            {list.isPending && <div className="empty">Loading…</div>}
-            {list.error && <div className="empty">Could not load orders.</div>}
+            {list.isPending && <div className="empty">{t("Loading…")}</div>}
+            {list.error && <div className="empty">{t("Could not load orders.")}</div>}
             {list.data && list.data.orders.length === 0 && (
               <div className="empty">
-                {q ? `No orders match “${q}”.` : tab === "review" ? "Nothing to check. New orders appear here the moment a shop sends one." : "No orders here."}
+                {q ? t("No orders match “{q}”.", { q: q }) : tab === "review" ? t("Nothing to check. New orders appear here the moment a shop sends one.") : t("No orders here.")}
               </div>
             )}
             {grouped
@@ -330,9 +329,9 @@ export function OrdersPage() {
                           {g.name}
                           {g.area && <small>{g.area}</small>}
                         </span>
-                        {waitingN > 0 && <span className="badge human">{waitingN} to check</span>}
+                        {waitingN > 0 && <span className="badge human">{t("{waitingN} to check", { waitingN: waitingN })}</span>}
                         <span className="shop-group-sum">
-                          {g.orders.length} order{g.orders.length === 1 ? "" : "s"}
+                          {g.orders.length} {" "}{t("order")}{g.orders.length === 1 ? "" : "s"}
                           <b>{rupeesRound(String(value))}</b>
                         </span>
                       </button>
@@ -347,12 +346,11 @@ export function OrdersPage() {
         {/* ---- order sheet ---- */}
         <div className="desk-col sheet-col">
           <div className="pane-h">
-            <h2>Order sheet</h2>
+            <h2>{t("Order sheet")}</h2>
             <span className="sp" />
             {at >= 0 && tab === "review" && (
               <span className="hint">
-                {at + 1} of {orders.length} to check
-              </span>
+                {t("{x} of {length} to check", { x: at + 1, length: orders.length })}</span>
             )}
           </div>
           <div className="sheet-wrap" style={{ position: "relative" }}>
@@ -381,13 +379,13 @@ export function OrdersPage() {
                 </span>
                 {list.data && orders.length === 0 ? (
                   <>
-                    <strong>No orders in this list</strong>
-                    <p>Orders that shops send arrive under To check. You accept each one before it goes further.</p>
+                    <strong>{t("No orders in this list")}</strong>
+                    <p>{t("Orders that shops send arrive under To check. You accept each one before it goes further.")}</p>
                   </>
                 ) : (
                   <>
-                    <strong>Pick an order</strong>
-                    <p>Choose a slip on the left to see its lines, check the prices and accept it.</p>
+                    <strong>{t("Pick an order")}</strong>
+                    <p>{t("Choose a slip on the left to see its lines, check the prices and accept it.")}</p>
                   </>
                 )}
               </div>
@@ -411,8 +409,8 @@ export function OrdersPage() {
 type Pending = { kind: "reject" | "cancel" } | null;
 
 const REASONS = {
-  reject: ["Out of stock", "Not our area", "Price has changed, please order again", "Duplicate order"],
-  cancel: ["Cancelled as you asked", "Out of stock", "Entered by mistake"],
+  reject: [tk("Out of stock"), tk("Not our area"), tk("Price has changed, please order again"), tk("Duplicate order")],
+  cancel: [tk("Cancelled as you asked"), tk("Out of stock"), tk("Entered by mistake")],
 };
 
 function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: boolean; now: number; viewers: Array<{ id: string; name: string }>; onDecided: (message: string) => void }) {
@@ -468,7 +466,7 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
     onSuccess: (r) => {
       key.current = null;
       refresh();
-      onDecided(`${o!.order_number} accepted. Queued for Tally as ${r.export_reference}.`);
+      onDecided(t("{order_number} accepted. Queued for Tally as {export_reference}.", { order_number: o!.order_number, export_reference: r.export_reference }));
     },
     onError,
   });
@@ -485,8 +483,8 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
     onError,
   });
 
-  if (q.isPending) return <div className="empty">Loading…</div>;
-  if (q.error || !o) return <div className="empty">Could not load this order.</div>;
+  if (q.isPending) return <div className="empty">{t("Loading…")}</div>;
+  if (q.error || !o) return <div className="empty">{t("Could not load this order.")}</div>;
 
   const blockers = o.checks.filter((c) => c.severity === "blocker");
   const warnings = o.checks.filter((c) => c.severity === "warning");
@@ -506,17 +504,16 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
     <article className="sheet" aria-label={`Order ${o.order_number}`}>
       {accepted && (
         <span className="sheet-stamp">
-          Accepted
-          <small>
+          {t("Accepted")}<small>
             {(o.review.reviewed_by_name ?? "staff").toUpperCase()}
             {o.review.reviewed_at ? ` · ${fmtTime(o.review.reviewed_at)}` : ""}
           </small>
         </span>
       )}
-      {(o.status === "REJECTED" || o.status === "CANCELLED") && <span className="sheet-stamp bad">{o.status === "REJECTED" ? "Rejected" : "Cancelled"}</span>}
+      {(o.status === "REJECTED" || o.status === "CANCELLED") && <span className="sheet-stamp bad">{o.status === "REJECTED" ? t("Rejected") : t("Cancelled")}</span>}
 
       <div className="sheet-top">
-        <button className="btn small back" onClick={() => nav("/orders")} aria-label="Back to orders">
+        <button className="btn small back" onClick={() => nav("/orders")} aria-label={t("Back to orders")}>
           <Icon name="back" size={18} />
         </button>
         <div className="sheet-no">
@@ -530,13 +527,20 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
             {o.contact_phone ? `${o.shop_area || o.shop_city ? " · " : ""}${fmtPhone(o.contact_phone)}` : ""}
           </p>
           <p>
-            Sent from the {CHANNEL[o.channel] ?? o.channel} {o.confirmed_at ? `at ${fmtTime(o.confirmed_at)}, ${fmtRelativeDay(o.confirmed_at) === fmtTime(o.confirmed_at) ? "today" : fmtRelativeDay(o.confirmed_at)}` : ""} · version {o.current_version}
+            {o.confirmed_at
+              ? t("Sent from the {channel} at {time}, {day} · version {version}", {
+                  channel: CHANNEL[o.channel] ? t(CHANNEL[o.channel]!) : o.channel,
+                  time: fmtTime(o.confirmed_at),
+                  day: fmtRelativeDay(o.confirmed_at) === fmtTime(o.confirmed_at) ? t("today") : fmtRelativeDay(o.confirmed_at),
+                  version: o.current_version,
+                })
+              : t("Sent from the {channel} · version {version}", { channel: CHANNEL[o.channel] ? t(CHANNEL[o.channel]!) : o.channel, version: o.current_version })}
           </p>
         </div>
         {waiting && (
-          <div className={`timer ${tone}`} title={`Waiting since ${fmtFull(o.confirmed_at ?? o.created_at)}`}>
+          <div className={`timer ${tone}`} title={t("Waiting since {x}", { x: fmtFull(o.confirmed_at ?? o.created_at) })}>
             <strong>{fmtWait(ms)}</strong>
-            <small>Waiting</small>
+            <small>{t("Waiting")}</small>
           </div>
         )}
         {!waiting && !accepted && o.status !== "REJECTED" && o.status !== "CANCELLED" && <StatusBadge s={o.status} />}
@@ -549,22 +553,20 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
               {firstInitial(v.name)}
             </span>
           ))}
-          {viewers.map((v) => v.name).join(" and ")} {viewers.length === 1 ? "is" : "are"} also looking at this order
-        </div>
+          {viewers.map((v) => v.name).join(" and ")} {viewers.length === 1 ? "is" : "are"} {" "}{t("also looking at this order")}</div>
       )}
 
       {o.status === "APPROVED" && o.export_job && (
         <div className="banner info" style={{ marginTop: 12 }}>
           <div>
-            Waiting for Tally as <code>{o.export_job.external_reference}</code>. It is created in Tally once the connector is installed.
-          </div>
+            {t("Waiting for Tally as")}{" "}<code>{o.export_job.external_reference}</code>{t(". It is created in Tally once the connector is installed.")}</div>
         </div>
       )}
       {(o.status === "REJECTED" || o.status === "CANCELLED") && (
         <div className="banner bad" style={{ marginTop: 12 }}>
           <div>
-            <strong>{o.status === "REJECTED" ? "Rejected" : "Cancelled"}</strong> by {o.review.reviewed_by_name ?? "staff"}
-            {o.review.reviewed_at ? ` on ${fmtFull(o.review.reviewed_at)}` : ""}. Reason: {o.review.status_reason}
+            <strong>{o.status === "REJECTED" ? t("Rejected") : t("Cancelled")}</strong> {" "}{t("by")}{" "}{o.review.reviewed_by_name ?? "staff"}
+            {o.review.reviewed_at ? ` on ${fmtFull(o.review.reviewed_at)}` : ""}{t(". Reason:")}{" "}{o.review.status_reason}
           </div>
         </div>
       )}
@@ -573,7 +575,7 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
         <div className="checks">
           {blockers.map((c, i) => (
             <p key={`b${i}`} className="check bad">
-              ✕ {c.line_no ? <strong>Line {c.line_no}: </strong> : null}
+              ✕ {c.line_no ? <strong>{t("Line {line_no}:", { line_no: c.line_no })}{" "}</strong> : null}
               {c.message}
             </p>
           ))}
@@ -581,7 +583,7 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
             <label key={c.code} className="check warn">
               <input type="checkbox" checked={acked.includes(c.code)} disabled={!canApprove} onChange={(e) => setAcked(e.target.checked ? [...acked, c.code] : acked.filter((x) => x !== c.code))} />
               <span>
-                {c.message} <span className="cell-sub">(tick to confirm you checked)</span>
+                {c.message} <span className="cell-sub">{t("(tick to confirm you checked)")}</span>
               </span>
             </label>
           ))}
@@ -591,7 +593,7 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
             </p>
           ))}
           {blockers.some((b) => b.code === "PRICE_CHANGED") && (
-            <p className="hint">A price changed after the shop sent the order, so they must agree to the new total. Reject with "Price has changed" and ask them to order again.</p>
+            <p className="hint">{t("A price changed after the shop sent the order, so they must agree to the new total. Reject with \"Price has changed\" and ask them to order again.")}</p>
           )}
         </div>
       )}
@@ -605,10 +607,10 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
         </colgroup>
         <thead>
           <tr>
-            <th>Item</th>
-            <th className="r">Qty</th>
-            <th className="r hide-phone">Rate</th>
-            <th className="r">Amount</th>
+            <th>{t("Item")}</th>
+            <th className="r">{t("Qty")}</th>
+            <th className="r hide-phone">{t("Rate")}</th>
+            <th className="r">{t("Amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -637,105 +639,92 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
       </table>
       <div className="totals">
         <span>
-          {o.lines.length} item{o.lines.length === 1 ? "" : "s"} · {pieces} pieces
-        </span>
+          {o.lines.length} {" "}{t("item")}{o.lines.length === 1 ? "" : "s"} · {pieces} {" "}{t("pieces")}</span>
         <b>{rupees(o.total)}</b>
       </div>
 
-      {changed && waiting && <p className="sheet-note">✎ The shop changed this order at {fmtTime(changed.at)}; this is the new version.</p>}
+      {changed && waiting && <p className="sheet-note">{t("✎ The shop changed this order at {at}; this is the new version.", { at: fmtTime(changed.at) })}</p>}
       {o.confirmation?.evidence && (
         <p className="sheet-note">
-          The shop confirmed with “{o.confirmation.evidence}” on {fmtFull(o.confirmation.confirmed_at)}.
-        </p>
+          {t("The shop confirmed with “{evidence}” on {confirmed_at}.", { evidence: o.confirmation.evidence, confirmed_at: fmtFull(o.confirmation.confirmed_at) })}</p>
       )}
 
-      {err && <p className="error-text">{err instanceof ApiError ? errorText(err) : "Could not save. Try again."}</p>}
+      {err && <p className="error-text">{err instanceof ApiError ? errorText(err) : t("Could not save. Try again.")}</p>}
       {canDecide && pending ? (
         <div className="decide">
           <div className="chips">
             {REASONS[pending.kind].map((r) => (
-              <button key={r} type="button" className={`chip${reason === r ? " on" : ""}`} onClick={() => setReason(r)}>
-                {r}
+              <button key={r} type="button" className={`chip${reason === t(r) ? " on" : ""}`} onClick={() => setReason(t(r))}>
+                {t(r)}
               </button>
             ))}
           </div>
-          <textarea className="textarea" rows={2} placeholder={`Reason to ${pending.kind} (the shop sees this)`} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
-          <span className="hint">The shop is told this order was {pending.kind === "reject" ? "not accepted" : "cancelled"} and sees this reason, so write it for them.</span>
+          <textarea className="textarea" rows={2} placeholder={pending.kind === "reject" ? t("Reason to reject (the shop sees this)") : t("Reason to cancel (the shop sees this)")} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+          <span className="hint">{t("The shop is told this order was")}{" "}{pending.kind === "reject" ? "not accepted" : "cancelled"} {" "}{t("and sees this reason, so write it for them.")}</span>
           <div className="row-actions">
             <button className="btn" onClick={() => setPending(null)}>
-              Back
-            </button>
+              {t("Back")}</button>
             <button className="btn danger" disabled={reason.trim().length < 3 || decide.isPending} onClick={() => decide.mutate(pending.kind)}>
-              {pending.kind === "reject" ? "Reject order" : "Cancel order"}
+              {pending.kind === "reject" ? t("Reject order") : t("Cancel order")}
             </button>
           </div>
         </div>
       ) : (
         <div className="sheet-actions">
           {canApprove && (
-            <button className="btn primary" disabled={!ready || approve.isPending} onClick={() => approve.mutate()} title={ready ? "" : "Tick or resolve the checks above first"}>
+            <button className="btn primary" disabled={!ready || approve.isPending} onClick={() => approve.mutate()} title={ready ? "" : t("Tick or resolve the checks above first")}>
               <Icon name="check" size={17} />
-              {approve.isPending ? "Accepting…" : "Accept order"}
+              {approve.isPending ? t("Accepting…") : t("Accept order")}
               {keys && <kbd>A</kbd>}
             </button>
           )}
           {canDecide && o.allowed.includes("reject") && (
             <button className="btn" onClick={() => setPending({ kind: "reject" })}>
-              Reject
-              {keys && <kbd>R</kbd>}
+              {t("Reject")}{keys && <kbd>R</kbd>}
             </button>
           )}
           {canDecide && o.allowed.includes("cancel") && o.status === "APPROVED" && (
             <button className="btn danger" onClick={() => setPending({ kind: "cancel" })}>
-              Cancel order
-            </button>
+              {t("Cancel order")}</button>
           )}
           {o.conversation_id && (
             <Link className="btn" to={`/conversations/${o.conversation_id}`}>
               <Icon name="chat" size={16} />
-              Chat
-            </Link>
+              {t("Chat")}</Link>
           )}
           <span className="sp" />
           <button className="btn" onClick={() => window.print()}>
-            Print slip
-          </button>
+            {t("Print slip")}</button>
         </div>
       )}
       {keys && (
         <div className="keys" aria-hidden="true">
           {canApprove && (
             <span>
-              <kbd>A</kbd> accept
-            </span>
+              <kbd>A</kbd> {" "}{t("accept")}</span>
           )}
           {canDecide && (
             <span>
-              <kbd>R</kbd> reject
-            </span>
+              <kbd>R</kbd> {" "}{t("reject")}</span>
           )}
           <span>
-            <kbd>J</kbd>/<kbd>K</kbd> next / previous
-          </span>
+            <kbd>J</kbd>/<kbd>K</kbd> {" "}{t("next / previous")}</span>
           <span>
-            <kbd>P</kbd> print
-          </span>
+            <kbd>P</kbd> {" "}{t("print")}</span>
           <span>
-            <kbd>?</kbd> all shortcuts
-          </span>
+            <kbd>?</kbd> {" "}{t("all shortcuts")}</span>
         </div>
       )}
 
       <details className="history">
         <summary className="hint" style={{ cursor: "pointer" }}>
-          History ({o.history.length})
-        </summary>
+          {t("History ({length})", { length: o.history.length })}</summary>
         <ol className="timeline" style={{ marginTop: 8 }}>
           {o.history.map((h, i) => (
             <li key={i}>
               <span className="when">{fmtFull(h.at)}</span>
               <span>
-                <strong>{ACTION_TEXT[h.action] ?? h.action}</strong>
+                <strong>{ACTION_TEXT[h.action] ? t(ACTION_TEXT[h.action]) : h.action}</strong>
                 {h.by ? ` · ${h.by}` : ""}
                 {typeof h.details.reason === "string" ? ` · “${h.details.reason}”` : ""}
                 {typeof h.details.export_reference === "string" ? ` · ${h.details.export_reference}` : ""}
@@ -749,8 +738,8 @@ function OrderSheet({ id, keys, now, viewers, onDecided }: { id: string; keys: b
 }
 
 function errorText(e: ApiError): string {
-  if (e.code === "ORDER_VERSION_CONFLICT") return "Someone else changed this order. It has been reloaded; check it and try again.";
-  if (e.code === "VALIDATION_FAILED") return "This order can't be accepted: " + ((e.details.blockers as Array<{ message: string }>) ?? []).map((b) => b.message).join(" ");
+  if (e.code === "ORDER_VERSION_CONFLICT") return t("Someone else changed this order. It has been reloaded; check it and try again.");
+  if (e.code === "VALIDATION_FAILED") return t("This order can't be accepted: ") + ((e.details.blockers as Array<{ message: string }>) ?? []).map((b) => b.message).join(" ");
   return e.message;
 }
 
@@ -766,13 +755,13 @@ function ActivityFeed() {
   return (
     <div className="feed">
       <div className="pane-h">
-        <h2>Activity</h2>
+        <h2>{t("Activity")}</h2>
         <span className="sp" />
-        <span className={`live${connected ? "" : " off"}`}>{connected ? "Live" : "Offline"}</span>
+        <span className={`live${connected ? "" : " off"}`}>{connected ? t("Live") : t("Offline")}</span>
       </div>
       <div className="feed-list">
-        {feed.isPending && <div className="empty">Loading…</div>}
-        {feed.data?.events.length === 0 && <div className="empty">Nothing yet today.</div>}
+        {feed.isPending && <div className="empty">{t("Loading…")}</div>}
+        {feed.data?.events.length === 0 && <div className="empty">{t("Nothing yet today.")}</div>}
         {feed.data?.events.map((e) => {
           const fresh = now - Date.parse(e.at) < 2 * 60_000;
           const body = (
@@ -784,7 +773,7 @@ function ActivityFeed() {
                 {sentence(e)}
                 <time dateTime={e.at} title={fmtFull(e.at)}>
                   {fmtRelativeDay(e.at)}
-                  {fresh ? " · just now" : ""}
+                  {fresh ? t(" · just now") : ""}
                 </time>
               </span>
             </>
@@ -801,16 +790,16 @@ function ActivityFeed() {
         })}
       </div>
       <div className="staff-online">
-        <h4>Staff online</h4>
-        {people.length === 0 && <span className="hint">Only you right now.</span>}
+        <h4>{t("Staff online")}</h4>
+        {people.length === 0 && <span className="hint">{t("Only you right now.")}</span>}
         {people.map((p) => (
           <div key={p.id} className="person">
             <span className={`face ${p.state}`} style={{ background: faceColour(p.id) }}>
               {firstInitial(p.display_name)}
             </span>
             {p.display_name}
-            {p.id === me.user.id ? " (you)" : ""}
-            <span>{p.state === "away" ? "away" : p.order_number ? `on ${shortNo(p.order_number)}` : PAGE_NAME[p.page ?? ""] ?? "online"}</span>
+            {p.id === me.user.id ? t(" (you)") : ""}
+            <span>{p.state === "away" ? t("away") : p.order_number ? t("on {no}", { no: shortNo(p.order_number) }) : PAGE_NAME[p.page ?? ""] ? t(PAGE_NAME[p.page ?? ""]!) : t("online")}</span>
           </div>
         ))}
       </div>
@@ -818,149 +807,100 @@ function ActivityFeed() {
   );
 }
 
-const PAGE_NAME: Record<string, string> = { today: "on Today", orders: "in Orders", chats: "in Chats", catalogue: "in Products", shops: "in Shops", staff: "in Staff" };
+const PAGE_NAME: Record<string, string> = { today: tk("on Today"), orders: tk("in Orders"), chats: tk("in Chats"), catalogue: tk("in Products"), shops: tk("in Shops"), staff: tk("in Staff") };
 
 function sentence(e: ActivityEvent) {
-  const who = e.actor.name ?? "Someone";
+  // Whole sentences, so each language can put the words in its own order; names stay as written.
+  const who = <em>{e.actor.name ?? t("Someone")}</em>;
   const no = e.entity.label ? shortNo(e.entity.label) : "";
-  const shop = e.entity.shop;
+  const shop = e.entity.shop ?? "";
+  const label = e.entity.label ?? t("a product");
   const total = e.entity.total ? ` · ${rupeesRound(e.entity.total)}` : "";
   switch (e.action) {
     case "order.confirmed_by_retailer":
       return (
         <>
-          <em>{shop}</em> sent order <span className="bad">{no}</span>
+          {tn("{shop} sent order {no}", { shop: <em>{shop}</em>, no: <span className="bad">{no}</span> })}
           {total}
         </>
       );
     case "order.changed_by_retailer":
-      return (
-        <>
-          <em>{shop}</em> changed order {no}
-        </>
-      );
+      return tn("{shop} changed order {no}", { shop: <em>{shop}</em>, no });
     case "order.approved":
-      return (
-        <>
-          <em>{who}</em> <span className="good">accepted</span> {no} · {shop}
-        </>
-      );
+      return tn("{who} accepted {no} · {shop}", { who, no: <span className="good">{no}</span>, shop });
     case "order.rejected":
       return (
         <>
-          <em>{who}</em> rejected {no} · {shop}
+          {tn("{who} rejected {no} · {shop}", { who, no, shop })}
           {typeof e.details.reason === "string" ? ` (“${e.details.reason}”)` : ""}
         </>
       );
     case "order.cancelled":
-      return (
-        <>
-          <em>{who}</em> cancelled {no} · {shop}
-        </>
-      );
+      return tn("{who} cancelled {no} · {shop}", { who, no, shop });
     case "retailer.created":
-      return (
-        <>
-          <em>{who}</em> added shop {e.entity.label}
-        </>
-      );
+      return tn("{who} added shop {shop}", { who, shop: e.entity.label });
     case "retailer.updated":
-      return (
-        <>
-          <em>{who}</em> updated {e.entity.label}'s details
-        </>
-      );
+      return tn("{who} updated the details of {shop}", { who, shop: e.entity.label });
     case "retailer.app_code_created":
-      return (
-        <>
-          <em>{who}</em> gave {e.entity.label} an app code
-        </>
-      );
+      return tn("{who} gave {shop} an app code", { who, shop: e.entity.label });
     case "retailers.imported":
-      return <>Shops were imported from a file</>;
+      return t("Shops were imported from a file");
     case "conversation.takeover":
-      return (
-        <>
-          <em>{who}</em> took over a chat
-        </>
-      );
+      return tn("{who} took over a chat", { who });
     case "conversation.resume":
-      return (
-        <>
-          <em>{who}</em> handed a chat back to the assistant
-        </>
-      );
+      return tn("{who} handed a chat back to the assistant", { who });
     case "catalogue.imported":
-      return <>Products were imported from a file</>;
+      return t("Products were imported from a file");
     case "stock.changed":
-      return (
-        <>
-          <em>{who}</em> changed stock of {e.entity.label ?? "a product"}
-        </>
-      );
+      return tn("{who} changed the stock of {product}", { who, product: label });
     case "alias.approved":
-      return (
-        <>
-          <em>{who}</em> approved a name for {e.entity.label ?? "a product"}
-        </>
-      );
+      return tn("{who} approved a name for {product}", { who, product: label });
     case "invitation.accepted":
-      return (
-        <>
-          <em>{who}</em> joined the team
-        </>
-      );
+      return tn("{who} joined the team", { who });
     default:
-      return e.entity.type === "order" ? (
-        <>
-          Order {no} updated{shop ? ` · ${shop}` : ""}
-        </>
-      ) : (
-        <>
-          <em>{who}</em> updated {e.entity.label ?? e.entity.type}
-        </>
-      );
+      return e.entity.type === "order"
+        ? t("Order {no} updated", { no }) + (shop ? ` · ${shop}` : "")
+        : tn("{who} updated {thing}", { who, thing: e.entity.label ?? e.entity.type });
   }
 }
 
 function KeyHelp({ onClose }: { onClose: () => void }) {
   return (
     <div className="help-back" onClick={onClose}>
-      <div className="help" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
-        <h2>Keyboard shortcuts</h2>
+      <div className="help" role="dialog" aria-modal="true" aria-label={t("Keyboard shortcuts")} onClick={(e) => e.stopPropagation()}>
+        <h2>{t("Keyboard shortcuts")}</h2>
         <dl>
           <dt>
             <kbd>A</kbd>
           </dt>
-          <dd>Accept the open order (when its checks are done)</dd>
+          <dd>{t("Accept the open order (when its checks are done)")}</dd>
           <dt>
             <kbd>R</kbd>
           </dt>
-          <dd>Reject the open order, with a reason for the shop</dd>
+          <dd>{t("Reject the open order, with a reason for the shop")}</dd>
           <dt>
             <kbd>J</kbd> / <kbd>K</kbd>
           </dt>
-          <dd>Next / previous order in the queue</dd>
+          <dd>{t("Next / previous order in the queue")}</dd>
           <dt>
             <kbd>/</kbd>
           </dt>
-          <dd>Search for a shop or an order number</dd>
+          <dd>{t("Search for a shop or an order number")}</dd>
           <dt>
             <kbd>P</kbd>
           </dt>
-          <dd>Print the order slip</dd>
+          <dd>{t("Print the order slip")}</dd>
           <dt>
             <kbd>?</kbd>
           </dt>
-          <dd>Show or hide this list</dd>
+          <dd>{t("Show or hide this list")}</dd>
           <dt>
             <kbd>Esc</kbd>
           </dt>
-          <dd>Close this list</dd>
+          <dd>{t("Close this list")}</dd>
         </dl>
         <button className="btn primary" onClick={onClose}>
-          Got it
-        </button>
+          {t("Got it")}</button>
       </div>
     </div>
   );

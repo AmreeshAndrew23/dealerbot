@@ -5,6 +5,7 @@ import { Icon, go, initials, useWide, type IconName } from "../ui";
 import { ChatView } from "./Chat";
 import { PriceList } from "./PriceList";
 import { DealerOrders, OrderDetail } from "./Orders";
+import { t } from "@fmcg/i18n";
 
 type Tab = "chat" | "prices" | "orders";
 
@@ -13,9 +14,9 @@ export function DealerScreen({ me, dealer, tab, orderId, query }: { me: Me; deal
   const cart = useCart();
   const inCart = cart.items(dealer.id).reduce((n, i) => n + (i.qty > 0 ? 1 : 0), 0);
   const tabs: Array<{ id: Tab; icon: IconName; label: string; badge?: number }> = [
-    { id: "chat", icon: "chat", label: "Chat", badge: dealer.unread },
-    { id: "prices", icon: "list", label: "Price list", badge: inCart },
-    { id: "orders", icon: "orders", label: "Orders", badge: dealer.waiting_orders },
+    { id: "chat", icon: "chat", label: t("Chat"), badge: dealer.unread },
+    { id: "prices", icon: "list", label: t("Price list"), badge: inCart },
+    { id: "orders", icon: "orders", label: t("Orders"), badge: dealer.waiting_orders },
   ];
   return (
     <div className="dealer-screen">
@@ -27,8 +28,8 @@ export function DealerScreen({ me, dealer, tab, orderId, query }: { me: Me; deal
         <div className="who">
           <h1>{dealer.name}</h1>
           <div className="muted">
-            As {dealer.shop_name}
-            {dealer.with_staff ? " · staff are replying" : ""}
+            {t("As {shop_name}", { shop_name: dealer.shop_name })}
+            {dealer.with_staff ? t(" · staff are replying") : ""}
           </div>
         </div>
         <nav className="seg" aria-label={`${dealer.name} sections`}>

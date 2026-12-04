@@ -1,10 +1,11 @@
+import { t, dateFmt } from "@fmcg/i18n";
 // Dashboard times are shown in Asia/Kolkata (stored in UTC).
 const TZ = "Asia/Kolkata";
 
-const time = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: true });
+const time = dateFmt({ timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: true });
 const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
-const short = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "short" });
-const full = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
+const short = dateFmt({ timeZone: TZ, day: "numeric", month: "short" });
+const full = dateFmt({ timeZone: TZ, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
 
 export function fmtTime(iso: string): string {
   return time.format(new Date(iso));
@@ -17,14 +18,14 @@ export function fmtRelativeDay(iso: string): string {
   const yesterday = dayKey.format(new Date(Date.now() - 86_400_000));
   const k = dayKey.format(d);
   if (k === today) return time.format(d);
-  if (k === yesterday) return "Yesterday";
+  if (k === yesterday) return t("Yesterday");
   return short.format(d);
 }
 
 export function fmtDayHeading(iso: string): string {
   const k = dayKey.format(new Date(iso));
-  if (k === dayKey.format(new Date())) return "Today";
-  if (k === dayKey.format(new Date(Date.now() - 86_400_000))) return "Yesterday";
+  if (k === dayKey.format(new Date())) return t("Today");
+  if (k === dayKey.format(new Date(Date.now() - 86_400_000))) return t("Yesterday");
   return short.format(new Date(iso));
 }
 
@@ -54,7 +55,7 @@ export function fmtAgo(iso: string): string {
   const days = Math.round((Date.parse(dayKey.format(new Date())) - Date.parse(dayKey.format(new Date(iso)))) / 86_400_000);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
-  if (days < 14) return `${days} days ago`;
-  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
-  return `${Math.floor(days / 30)} months ago`;
+  if (days < 14) return t("{days} days ago", { days: days });
+  if (days < 60) return t("{x} weeks ago", { x: Math.floor(days / 7) });
+  return t("{x} months ago", { x: Math.floor(days / 30) });
 }

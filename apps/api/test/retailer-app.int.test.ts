@@ -176,6 +176,20 @@ describe.skipIf(!enabled)("Customer app (integration)", () => {
     expect((await get(c.a!, "/v1/app/orders")).json().orders[0]).toMatchObject({ status: "rejected", reason: "Out of stock" });
   });
 
+  it("the app's language picks the reply language: no language question, and it can be changed any time", async () => {
+    const url = `/v1/app/dealers/${c.tenant}/messages`;
+    expect((await post(c.b!, url, { text: "hi", client_id: randomUUID(), lang: "hi" })).statusCode).toBe(200);
+    let chat = (await get(c.b!, url)).json();
+    const first = chat.items.at(-1).text as string;
+    expect(first).toContain("नमस्ते");
+    expect(first).not.toContain("1. English");
+    expect((await post(c.b!, url, { text: "2 box good day", client_id: randomUUID(), lang: "ml" })).statusCode).toBe(200);
+    chat = (await get(c.b!, url)).json();
+    expect(chat.items.at(-1).text).toContain("ആകെ");
+    // Not a language the app offers: refused.
+    expect((await post(c.b!, url, { text: "hi", client_id: randomUUID(), lang: "fr" })).statusCode).toBe(400);
+  });
+
   it("five wrong codes lock sign-in for that number; a new code signs old phones out; removing access closes the app", async () => {
     const wrong = c.codeB === "000000" ? "111111" : "000000";
     for (let i = 0; i < 5; i++) expect((await appLogin("9876543210", wrong)).statusCode).toBe(401);

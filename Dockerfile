@@ -8,7 +8,7 @@ RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 
 COPY . .
 # Only what the API and the two web apps need (skips the WhatsApp bridge and its native modules).
-RUN pnpm install --frozen-lockfile --filter "fmcg-assistant" --filter "@fmcg/api..." --filter "@fmcg/web" --filter "@fmcg/shop" --filter "@fmcg/admin"
+RUN pnpm install --frozen-lockfile --filter "fmcg-assistant" --filter "@fmcg/api..." --filter "@fmcg/web..." --filter "@fmcg/shop..." --filter "@fmcg/admin..."
 RUN pnpm --filter @fmcg/web build && pnpm --filter @fmcg/shop build && pnpm --filter @fmcg/admin build
 
 ENV NODE_ENV=production SERVE_STATIC=true TRUST_PROXY=true

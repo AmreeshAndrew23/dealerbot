@@ -17,6 +17,7 @@ import { AddDealer, DealerSidebar, Overview } from "./screens/Dealers";
 import { DealerScreen } from "./screens/Dealer";
 import { AllOrders } from "./screens/Orders";
 import { Account } from "./screens/Account";
+import { t, LanguageSelect } from "@fmcg/i18n";
 
 export function App() {
   const qc = useQueryClient();
@@ -31,15 +32,14 @@ export function App() {
   });
   const signedOut = me.error instanceof ApiError && me.error.status === 401;
   // Only the very first check shows the splash; later ones keep the current screen mounted.
-  if (me.isPending && me.data === undefined && me.errorUpdateCount === 0) return <div className="splash">Loading…</div>;
+  if (me.isPending && me.data === undefined && me.errorUpdateCount === 0) return <div className="splash">{t("Loading…")}</div>;
   if (signedOut || !me.data || me.data.dealers.length === 0) {
     if (me.error && !signedOut) {
       return (
         <div className="splash">
-          <p>Could not reach the server.</p>
+          <p>{t("Could not reach the server.")}</p>
           <button className="btn primary" onClick={() => me.refetch()}>
-            Try again
-          </button>
+            {t("Try again")}</button>
         </div>
       );
     }
@@ -66,35 +66,36 @@ function Login({ onDone }: { onDone: (me: Me) => void }) {
         <span className="logo">
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
-        <h2>All your distributors in one place</h2>
+        <h2>{t("All your distributors in one place")}</h2>
         <ul>
-          <li>See each dealer's price list, your rates and margins</li>
-          <li>Order from the price list or by chat, in English, Tamil or Tanglish</li>
-          <li>Follow every order until the dealer accepts it</li>
+          <li>{t("See each dealer's price list, your rates and margins")}</li>
+          <li>{t("Order from the price list or by chat, in English, Tamil, Telugu, Hindi or Malayalam")}</li>
+          <li>{t("Follow every order until the dealer accepts it")}</li>
         </ul>
       </section>
       <form className="card" onSubmit={submit}>
+        <LanguageSelect className="lang-select login-lang" id="login-language" />
         <span className="logo" aria-hidden="true">
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
-        <h1>Order from your dealers</h1>
-        <p className="sub">Sign in with your shop's phone number and the access code a dealer sent you. You can add your other dealers after signing in.</p>
+        <h1>{t("Order from your dealers")}</h1>
+        <p className="sub">{t("Sign in with your shop's phone number and the access code a dealer sent you. You can add your other dealers after signing in.")}</p>
         <div className="field">
-          <label htmlFor="phone">Phone number</label>
+          <label htmlFor="phone">{t("Phone number")}</label>
           <input id="phone" className="input" inputMode="tel" autoComplete="tel" required placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <span className="hint">Outside India, start with the country code (+1…).</span>
+          <span className="hint">{t("Outside India, start with the country code (+1…).")}</span>
         </div>
         <div className="field">
-          <label htmlFor="code">Access code</label>
-          <input id="code" className="input code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} placeholder="6 digits" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+          <label htmlFor="code">{t("Access code")}</label>
+          <input id="code" className="input code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} placeholder={t("6 digits")} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
         </div>
         {login.error && (
           <p className="error-text" role="alert">
-            {login.error instanceof ApiError ? login.error.message : "Could not reach the server. Check your internet and try again."}
+            {login.error instanceof ApiError ? login.error.message : t("Could not reach the server. Check your internet and try again.")}
           </p>
         )}
         <button className="btn primary wide" disabled={login.isPending}>
-          {login.isPending ? "Signing in…" : "Sign in"}
+          {login.isPending ? t("Signing in…") : t("Sign in")}
         </button>
       </form>
     </div>
@@ -132,10 +133,10 @@ function Shell({ me }: { me: Me }) {
   }
   const page = section === "orders" || section === "account" || section === "add" ? section : section === "d" ? "dealer" : "home";
   const unread = me.dealers.reduce((n, d) => n + d.unread, 0);
-  const t = tab === "prices" || tab === "orders" ? tab : "chat";
+  const tabId = tab === "prices" || tab === "orders" ? tab : "chat";
   const content = (
     <>
-      {dealer && <DealerScreen me={me} dealer={dealer} tab={t} orderId={t === "orders" ? sub : undefined} query={query} />}
+      {dealer && <DealerScreen me={me} dealer={dealer} tab={tabId} orderId={tabId === "orders" ? sub : undefined} query={query} />}
       {page === "home" && <Overview me={me} />}
       {page === "orders" && <AllOrders />}
       {page === "account" && <Account me={me} />}
@@ -147,17 +148,17 @@ function Shell({ me }: { me: Me }) {
     // Phone: one slim bar on top, the main sections along the bottom within thumb reach.
     const current = dealer ?? me.dealers.find((d) => d.id === lastDealer()) ?? me.dealers[0]!;
     const inCart = cart.items(current.id).filter((i) => i.qty > 0).length;
-    const title = page === "orders" ? "All orders" : page === "account" ? "Account" : page === "add" ? "Add a dealer" : me.dealers[0]!.shop_name;
+    const title = page === "orders" ? t("All orders") : page === "account" ? t("Account") : page === "add" ? t("Add a dealer") : me.dealers[0]!.shop_name;
     const tabs: Array<{ id: string; on: boolean; path: string; icon: IconName; label: string; badge?: number }> = [
-      { id: "home", on: page === "home" || page === "add", path: "/", icon: "home", label: "Home", badge: me.dealers.length > 1 ? unread : 0 },
-      { id: "chat", on: !!dealer && t === "chat", path: `/d/${current.id}/chat`, icon: "chat", label: "Chat", badge: current.unread },
-      { id: "prices", on: !!dealer && t === "prices", path: `/d/${current.id}/prices`, icon: "list", label: "Prices", badge: inCart },
+      { id: "home", on: page === "home" || page === "add", path: "/", icon: "home", label: t("Home"), badge: me.dealers.length > 1 ? unread : 0 },
+      { id: "chat", on: !!dealer && tabId === "chat", path: `/d/${current.id}/chat`, icon: "chat", label: t("Chat"), badge: current.unread },
+      { id: "prices", on: !!dealer && tabId === "prices", path: `/d/${current.id}/prices`, icon: "list", label: t("Prices"), badge: inCart },
       {
         id: "orders",
-        on: page === "orders" || (!!dealer && t === "orders"),
+        on: page === "orders" || (!!dealer && tabId === "orders"),
         path: dealer ? `/d/${dealer.id}/orders` : "/orders",
         icon: "orders",
-        label: "Orders",
+        label: t("Orders"),
         badge: dealer ? dealer.waiting_orders : 0,
       },
     ];
@@ -165,15 +166,15 @@ function Shell({ me }: { me: Me }) {
       <div className="web phone">
         <header className="topbar slim">
           {dealer ? (
-            <button className="bar-who" onClick={() => go("/")} aria-label={me.dealers.length > 1 ? "Switch dealer" : "Home"}>
+            <button className="bar-who" onClick={() => go("/")} aria-label={me.dealers.length > 1 ? t("Switch dealer") : t("Home")}>
               <span className="avatar small" aria-hidden="true">
                 {initials(dealer.name)}
               </span>
               <span className="bar-text">
                 <strong>{dealer.name}</strong>
                 <span>
-                  {dealer.with_staff ? "Staff are replying" : `As ${dealer.shop_name}`}
-                  {me.dealers.length > 1 ? " · tap to switch" : ""}
+                  {dealer.with_staff ? t("Staff are replying") : t("As {shop_name}", { shop_name: dealer.shop_name })}
+                  {me.dealers.length > 1 ? t(" · tap to switch") : ""}
                 </span>
               </span>
             </button>
@@ -188,12 +189,12 @@ function Shell({ me }: { me: Me }) {
               </span>
             </span>
           )}
-          <button className="btn ghost bar-btn" aria-label="Account" aria-current={page === "account" ? "page" : undefined} onClick={() => go("/account")}>
+          <button className="btn ghost bar-btn" aria-label={t("Account")} aria-current={page === "account" ? "page" : undefined} onClick={() => go("/account")}>
             <Icon name="user" />
           </button>
         </header>
         <main className="main">{content}</main>
-        <nav className="bottom-tabs" aria-label="Sections">
+        <nav className="bottom-tabs" aria-label={t("Sections")}>
           {tabs.map((x) => (
             <button key={x.id} aria-current={x.on ? "page" : undefined} onClick={() => go(x.path, !!dealer && x.path.startsWith(`/d/${dealer.id}/`))}>
               <span className="tab-icon">
@@ -209,9 +210,9 @@ function Shell({ me }: { me: Me }) {
   }
 
   const nav: Array<{ id: string; path: string; icon: IconName; label: string }> = [
-    { id: "home", path: "/", icon: "home", label: "Overview" },
-    { id: "orders", path: "/orders", icon: "orders", label: "All orders" },
-    { id: "account", path: "/account", icon: "user", label: "Account" },
+    { id: "home", path: "/", icon: "home", label: t("Overview") },
+    { id: "orders", path: "/orders", icon: "orders", label: t("All orders") },
+    { id: "account", path: "/account", icon: "user", label: t("Account") },
   ];
   return (
     <div className="web">
@@ -222,7 +223,7 @@ function Shell({ me }: { me: Me }) {
           </span>
           <span className="brand-name">OrderLion</span>
         </button>
-        <nav className="topnav" aria-label="Sections">
+        <nav className="topnav" aria-label={t("Sections")}>
           {nav.map((x) => (
             <button key={x.id} aria-current={page === x.id ? "page" : undefined} onClick={() => go(x.path)}>
               <Icon name={x.icon} size={18} />
@@ -238,7 +239,7 @@ function Shell({ me }: { me: Me }) {
       <div className="web-body">
         {/* One dealer: the header already names it, so the list would only take room. */}
         {me.dealers.length > 1 && (
-          <aside className="sidebar" aria-label="Your dealers">
+          <aside className="sidebar" aria-label={t("Your dealers")}>
             <DealerSidebar me={me} current={dealer?.id} />
           </aside>
         )}

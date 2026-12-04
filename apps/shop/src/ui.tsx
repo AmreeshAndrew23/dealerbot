@@ -1,25 +1,26 @@
 // Small shared pieces: icons, formats, a hash router (so the phone's back button works), badges.
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { ShopOrderStatus } from "./api";
+import { t, tk, dateFmt } from "@fmcg/i18n";
 
 const TZ = "Asia/Kolkata";
-export const timeFmt = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: true });
+export const timeFmt = dateFmt({ timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: true });
 export const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
-const dayFmt = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "short" });
-export const fullFmt = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
+const dayFmt = dateFmt({ timeZone: TZ, day: "numeric", month: "short" });
+export const fullFmt = dateFmt({ timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
 export const dayHeading = (iso: string) => {
   const k = dayKey.format(new Date(iso));
-  if (k === dayKey.format(new Date())) return "Today";
-  if (k === dayKey.format(new Date(Date.now() - 86_400_000))) return "Yesterday";
+  if (k === dayKey.format(new Date())) return t("Today");
+  if (k === dayKey.format(new Date(Date.now() - 86_400_000))) return t("Yesterday");
   return dayFmt.format(new Date(iso));
 };
 /** "10:42 am" today, "Yesterday", or "17 Nov". */
 export const shortWhen = (iso: string) => (dayKey.format(new Date(iso)) === dayKey.format(new Date()) ? timeFmt.format(new Date(iso)) : dayHeading(iso));
 export const rupees = (v: string | number) => "₹" + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const UNIT: Record<string, string> = { CASE: "case", BOX: "box", PCS: "pcs", BUNDLE: "bundle", DOZEN: "dozen", STRIP: "strip", TRAY: "tray" };
-export const unit = (u: string) => UNIT[u] ?? u.toLowerCase();
-const UNIT_TITLE: Record<string, string> = { CASE: "Case", BOX: "Box", PCS: "Piece", BUNDLE: "Bundle", DOZEN: "Dozen", STRIP: "Strip", TRAY: "Tray" };
-export const unitTitle = (u: string) => UNIT_TITLE[u] ?? u;
+const UNIT: Record<string, string> = { CASE: tk("case"), BOX: tk("box"), PCS: tk("pcs"), BUNDLE: tk("bundle"), DOZEN: tk("dozen"), STRIP: tk("strip"), TRAY: tk("tray") };
+export const unit = (u: string) => (UNIT[u] ? t(UNIT[u]) : u.toLowerCase());
+const UNIT_TITLE: Record<string, string> = { CASE: tk("Case"), BOX: tk("Box"), PCS: tk("Piece"), BUNDLE: tk("Bundle"), DOZEN: tk("Dozen"), STRIP: tk("Strip"), TRAY: tk("Tray") };
+export const unitTitle = (u: string) => (UNIT_TITLE[u] ? t(UNIT_TITLE[u]) : u);
 
 const ICONS = {
   chat: "M4 5h16v10H9l-5 4V5z",
@@ -95,13 +96,13 @@ export const back = (fallback = "/") => ((history.state as { inApp?: boolean } |
 // ---- badges ---------------------------------------------------------------------------------
 
 export const STATUS: Record<ShopOrderStatus, { label: string; tone: string }> = {
-  received: { label: "Waiting for the dealer", tone: "wait" },
-  accepted: { label: "Accepted", tone: "ok" },
-  rejected: { label: "Not accepted", tone: "bad" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+  received: { label: tk("Waiting for the dealer"), tone: "wait" },
+  accepted: { label: tk("Accepted"), tone: "ok" },
+  rejected: { label: tk("Not accepted"), tone: "bad" },
+  cancelled: { label: tk("Cancelled"), tone: "neutral" },
 };
 export function StatusBadge({ s }: { s: ShopOrderStatus }) {
-  return <span className={`badge ${STATUS[s].tone}`}>{STATUS[s].label}</span>;
+  return <span className={`badge ${STATUS[s].tone}`}>{t(STATUS[s].label)}</span>;
 }
 
 /** Dealer initials for the round avatar. */

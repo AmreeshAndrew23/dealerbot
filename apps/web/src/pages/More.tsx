@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMe } from "../auth";
 import { PHONE_TABS, ROLE_LABEL, useSignOut } from "../App";
+import { t, LanguageSelect } from "@fmcg/i18n";
 import { Icon } from "../icons";
 import { ThemeSwitch } from "../theme";
 
@@ -26,21 +27,25 @@ export function MorePage({ nav }: { nav: NavItem[] }) {
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 700 }}>{me.user.display_name}</div>
           <div className="cell-sub">
-            {ROLE_LABEL[me.role]} · {me.tenant?.name}
+            {t(ROLE_LABEL[me.role])} · {me.tenant?.name}
           </div>
           <div className="cell-sub">{me.user.email}</div>
         </div>
       </div>
       <div className="card card-pad theme-row">
-        <span>Colours</span>
+        <span>{t("Colours")}</span>
         <ThemeSwitch />
+      </div>
+      <div className="card card-pad theme-row">
+        <span>{t("Language")}</span>
+        <LanguageSelect className="select lang-select" id="more-language" />
       </div>
       <div className="card menu-list">
         {items.map((n) => (
           <Link key={n.to} to={n.to}>
             <Icon name={n.icon} />
-            <span>{n.label}</span>
-            {n.soon && <span className="badge neutral">soon</span>}
+            <span>{t(n.label)}</span>
+            {n.soon && <span className="badge neutral">{t("soon")}</span>}
             <span className="chev" aria-hidden="true">
               <Icon name="chevron" size={16} />
             </span>
@@ -48,7 +53,7 @@ export function MorePage({ nav }: { nav: NavItem[] }) {
         ))}
         <button type="button" onClick={() => signOut.mutate()}>
           <Icon name="logout" />
-          <span>Sign out</span>
+          <span>{t("Sign out")}</span>
         </button>
       </div>
     </div>

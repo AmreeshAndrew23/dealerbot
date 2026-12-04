@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Chat, type ChatMessage, type Dealer, type OrderCard } from "../api";
 import { Icon, dayHeading, dayKey, go, rich, rupees, timeFmt } from "../ui";
 import { MAX_SECONDS, canRecord, transcribe, useRecorder } from "../voice";
+import { t, tk, chosenLang } from "@fmcg/i18n";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -36,7 +37,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
   const voice = useRecorder(async (audio) => {
     try {
       const words = await transcribe(dealer.id, audio);
-      setText((t) => (t.trim() ? `${t.trim()} ${words}` : words));
+      setText((tv) => (tv.trim() ? `${tv.trim()} ${words}` : words));
       setHeard(true);
       voice.setState({ kind: "idle" });
       requestAnimationFrame(() => {
@@ -46,7 +47,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
         }
       });
     } catch (e) {
-      voice.setState({ kind: "error", message: e instanceof ApiError ? e.message : "Could not send the recording. Check your internet and try again." });
+      voice.setState({ kind: "error", message: e instanceof ApiError ? e.message : t("Could not send the recording. Check your internet and try again.") });
     }
   });
 
@@ -55,7 +56,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
     setWaiting((n) => n + 1);
     try {
       // The same client_id on a retry is stored and answered once.
-      await api(`/dealers/${dealer.id}/messages`, { method: "POST", body: { text: p.text, client_id: p.client_id } });
+      await api(`/dealers/${dealer.id}/messages`, { method: "POST", body: { text: p.text, client_id: p.client_id, lang: chosenLang() ?? undefined } });
       await qc.invalidateQueries({ queryKey: key });
       setPending((list) => list.filter((x) => x.client_id !== p.client_id));
       void qc.invalidateQueries({ queryKey: ["orders"] });
@@ -67,9 +68,9 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
     }
   };
   const send = (raw: string) => {
-    const t = raw.trim();
-    if (!t) return;
-    const p: Pending = { client_id: crypto.randomUUID(), text: t, at: new Date().toISOString(), failed: false };
+    const tv = raw.trim();
+    if (!tv) return;
+    const p: Pending = { client_id: crypto.randomUUID(), text: tv, at: new Date().toISOString(), failed: false };
     setPending((list) => [...list, p]);
     setText("");
     setHeard(false);
@@ -112,30 +113,26 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
   return (
     <>
       <div className="messages" ref={scroller} aria-live="polite">
-        {chat.isPending && <div className="note">Loading…</div>}
-        {chat.error && !chat.data && <div className="note">Could not load the chat. Check your internet.</div>}
+        {chat.isPending && <div className="note">{t("Loading…")}</div>}
+        {chat.error && !chat.data && <div className="note">{t("Could not load the chat. Check your internet.")}</div>}
         {empty && (
           <div className="welcome">
-            <h2>Vanakkam{dealer.contact_name ? `, ${dealer.contact_name}` : ""} 🙏</h2>
+            <h2>{t("Vanakkam")}{dealer.contact_name ? `, ${dealer.contact_name}` : ""} 🙏</h2>
             <p>
-              Type your order the way you would say it, in English, Tamil or Tanglish. For example: <em>2 box Good Day, 1 case Marie Gold</em>.
-              {micOk ? " Or tap the microphone and say it." : ""} Or pick items from the price list.
-            </p>
+              {t("Type your order the way you would say it, in English, Tamil, Telugu, Hindi or Malayalam. For example:")}{" "}<em>{t("2 box Good Day, 1 case Marie Gold")}</em>.
+              {micOk ? t(" Or tap the microphone and say it.") : ""} {" "}{t("Or pick items from the price list.")}</p>
             {micOk && (
               <button className="big-mic" onClick={() => void voice.start()}>
                 <span className="big-mic-dot" aria-hidden="true">
                   <Icon name="mic" size={30} />
                 </span>
-                Speak your order
-              </button>
+                {t("Speak your order")}</button>
             )}
             <div className="chips">
-              <button className="chip" onClick={() => send("Hi")}>
-                Say hi
-              </button>
+              <button className="chip" onClick={() => send(t("Hi"))}>
+                {t("Say hi")}</button>
               <button className="chip" onClick={() => go(`/d/${dealer.id}/prices`, true)}>
-                Open the price list
-              </button>
+                {t("Open the price list")}</button>
             </div>
           </div>
         )}
@@ -166,69 +163,62 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
             <div className="meta">
               {p.failed ? (
                 <button className="retry" onClick={() => void deliver(p)}>
-                  Not sent. Tap to try again
-                </button>
+                  {t("Not sent. Tap to try again")}</button>
               ) : (
-                "Sending…"
+                t("Sending…")
               )}
             </div>
           </div>
         ))}
         {waiting > 0 && !withStaff && (
-          <div className="bubble them typing" aria-label="The assistant is typing">
+          <div className="bubble them typing" aria-label={t("The assistant is typing")}>
             <span />
             <span />
             <span />
           </div>
         )}
       </div>
-      {withStaff && <div className="staff-note">A person at {dealer.name} is handling this chat and will reply here.</div>}
+      {withStaff && <div className="staff-note">{t("A person at {name} is handling this chat and will reply here.", { name: dealer.name })}</div>}
       {!withStaff && items.length > 0 && pending.length === 0 && (
-        <div className="quick" role="group" aria-label="Quick replies">
+        <div className="quick" role="group" aria-label={t("Quick replies")}>
           {/* YES only while the assistant's last message asks for it, so a stray tap orders nothing. */}
           {chat.data?.awaiting_confirmation && items.at(-1)?.from === "assistant" && !items.at(-1)?.card && (
             <button className="chip small strong" onClick={() => send("YES")}>
-              YES, place the order
-            </button>
+              {t("YES, place the order")}</button>
           )}
-          <button className="chip small" onClick={() => send("Where is my order?")}>
-            Where is my order?
-          </button>
+          <button className="chip small" onClick={() => send(t("Where is my order?"))}>
+            {t("Where is my order?")}</button>
           <button className="chip small" onClick={() => send("STAFF")}>
-            Talk to staff
-          </button>
+            {t("Talk to staff")}</button>
         </div>
       )}
       {voice.state.kind === "error" && (
         <div className="voice-note bad" role="alert">
           {voice.state.message}
           <button className="retry" onClick={() => voice.setState({ kind: "idle" })}>
-            OK
-          </button>
+            {t("OK")}</button>
         </div>
       )}
-      {heard && text.trim() && voice.state.kind === "idle" && <div className="voice-note">Check the words we heard, fix any mistakes, then send.</div>}
+      {heard && text.trim() && voice.state.kind === "idle" && <div className="voice-note">{t("Check the words we heard, fix any mistakes, then send.")}</div>}
       {changing && !heard && voice.state.kind === "idle" && (
         <div className="voice-note">
-          Type or say the change, for example “remove Bourbon” or “3 box Good Day”.
-          <button className="retry" onClick={() => setChanging(false)}>
-            OK
-          </button>
+          {t("Type or say the change, for example “remove Bourbon” or “3 box Good Day”.")}<button className="retry" onClick={() => setChanging(false)}>
+            {t("OK")}</button>
         </div>
       )}
       {voice.state.kind === "recording" || voice.state.kind === "working" ? (
         <div className="composer recording" aria-live="polite">
           {voice.state.kind === "recording" ? (
             <>
-              <button className="btn ghost round" aria-label="Cancel recording" onClick={voice.cancel}>
+              <button className="btn ghost round" aria-label={t("Cancel recording")} onClick={voice.cancel}>
                 <Icon name="trash" />
               </button>
               <div className="rec-status">
                 <span className="rec-dot" aria-hidden="true" />
                 <strong>{clock(voice.state.seconds)}</strong>
-                <span className="muted">Speak your order · stops at {clock(MAX_SECONDS)}</span>
+                <span className="muted">{t("Speak your order · stops at {MAX_SECONDS}", { MAX_SECONDS: clock(MAX_SECONDS) })}</span>
               </div>
-              <button className="btn primary send" aria-label="Finish recording" onClick={voice.stop}>
+              <button className="btn primary send" aria-label={t("Finish recording")} onClick={voice.stop}>
                 <Icon name="check" />
               </button>
             </>
@@ -239,22 +229,21 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
                 <span />
                 <span />
               </span>
-              <span className="muted">Turning your voice into words…</span>
+              <span className="muted">{t("Turning your voice into words…")}</span>
             </div>
           )}
         </div>
       ) : (
         <div className="composer">
           <label htmlFor="msg" className="sr-only">
-            Message
-          </label>
+            {t("Message")}</label>
           <textarea
             id="msg"
             ref={box}
             className="input"
             rows={1}
             maxLength={2000}
-            placeholder={micOk ? "Type or tap the mic to speak your order" : "Type your order or a question"}
+            placeholder={micOk ? t("Type or tap the mic to speak your order") : t("Type your order or a question")}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -263,11 +252,11 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
             onKeyDown={onKey}
           />
           {!text.trim() && micOk ? (
-            <button className="btn primary send" aria-label="Record a voice order" onClick={() => void voice.start()}>
+            <button className="btn primary send" aria-label={t("Record a voice order")} onClick={() => void voice.start()}>
               <Icon name="mic" />
             </button>
           ) : (
-            <button className="btn primary send" aria-label="Send" disabled={!text.trim()} onClick={() => send(text)}>
+            <button className="btn primary send" aria-label={t("Send")} disabled={!text.trim()} onClick={() => send(text)}>
               <Icon name="send" />
             </button>
           )}
@@ -281,54 +270,39 @@ function Bubble({ m, dealer }: { m: ChatMessage; dealer: string }) {
   const mine = m.from === "me";
   return (
     <div className={`bubble ${mine ? "me" : "them"}`}>
-      {m.from === "staff" && <div className="origin">{dealer} staff</div>}
+      {m.from === "staff" && <div className="origin">{t("{dealer} staff", { dealer: dealer })}</div>}
       <div>{mine ? m.text : rich(m.text)}</div>
       <div className="meta">{timeFmt.format(new Date(m.at))}</div>
     </div>
   );
 }
 
-const CARD_WORDS = {
-  en: {
-    check: "Check your order",
-    changes: (n: string) => `Changes to ${n}`,
-    notSent: "Not placed yet",
-    total: "Total",
-    confirm: "Confirm order",
-    change: "Change",
-    placed: "Order placed",
-    updated: "Order updated",
-    waiting: "Waiting for the dealer to check it",
-    see: "See my orders",
-    more: "Show full message",
-    less: "Hide message",
-  },
-  ta: {
-    check: "உங்கள் ஆர்டரைச் சரிபாருங்கள்",
-    changes: (n: string) => `${n} மாற்றங்கள்`,
-    notSent: "இன்னும் அனுப்பப்படவில்லை",
-    total: "மொத்தம்",
-    confirm: "ஆர்டரை உறுதிசெய்",
-    change: "மாற்று",
-    placed: "ஆர்டர் உறுதி செய்யப்பட்டது",
-    updated: "ஆர்டர் மாற்றப்பட்டது",
-    waiting: "டீலர் சரிபார்க்கக் காத்திருக்கிறது",
-    see: "என் ஆர்டர்கள்",
-    more: "முழு செய்தி",
-    less: "மறை",
-  },
-};
+// The order card's words, in the app's language.
+const cardWords = () => ({
+  check: t("Check your order"),
+  changes: (n: string) => t("Changes to {n}", { n }),
+  notSent: t("Not placed yet"),
+  total: t("Total"),
+  confirm: t("Confirm order"),
+  change: t("Change"),
+  placed: t("Order placed"),
+  updated: t("Order updated"),
+  waiting: t("Waiting for the dealer to check it"),
+  see: t("See my orders"),
+  more: t("Show full message"),
+  less: t("Hide message"),
+});
 
 /**
  * An order summary (waiting for the shop's confirmation) or a placed order, as a card. The full
  * message is one tap away, so nothing the assistant wrote is hidden for good.
  */
 function OrderCardView({ m, card, live, onConfirm, onChange, onOpen }: { m: ChatMessage; card: OrderCard; live: boolean; onConfirm: () => void; onChange: () => void; onOpen: () => void }) {
-  const w = CARD_WORDS[card.lang] ?? CARD_WORDS.en;
+  const w = cardWords();
   const [full, setFull] = useState(false);
   const placed = card.kind === "placed";
   return (
-    <div className={`order-card${placed ? " placed" : ""}`} lang={card.lang}>
+    <div className={`order-card${placed ? " placed" : ""}`}>
       <div className="oc-head">
         <span className="oc-title">
           {placed && <Icon name="check" size={18} />}

@@ -5,6 +5,8 @@ import react from "@vitejs/plugin-react";
 // its own sign-in, and it only ever calls the /v1/app routes.
 export default defineConfig(({ command }) => ({
   plugins: [react()],
+  // One React for the app and the shared language package (packages/i18n).
+  resolve: { dedupe: ["react", "react-dom"] },
   // Hosted (Railway) the API serves this app at /shop/, next to the dashboard at /.
   base: command === "build" ? "/shop/" : "/",
   server: {

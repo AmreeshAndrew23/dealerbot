@@ -2,11 +2,12 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Me, type Role } from "../api";
+import { t, tk } from "@fmcg/i18n";
 
 const ROLE_TEXT: Record<Role, string> = {
-  OWNER: "Owner: full access including users and settings",
-  OPERATOR: "Operator: review orders, approve, and reply to shops",
-  VIEWER: "Viewer: read-only access",
+  OWNER: tk("Owner: full access including users and settings"),
+  OPERATOR: tk("Operator: review orders, approve, and reply to shops"),
+  VIEWER: tk("Viewer: read-only access"),
 };
 
 export function AcceptInvitePage() {
@@ -38,31 +39,31 @@ export function AcceptInvitePage() {
     return (
       <div className="auth">
         <div className="card">
-          <h1>Invitation not valid</h1>
-          <p className="sub">This link has expired or was already used. Ask the owner to send a new invitation.</p>
+          <h1>{t("Invitation not valid")}</h1>
+          <p className="sub">{t("This link has expired or was already used. Ask the owner to send a new invitation.")}</p>
         </div>
       </div>
     );
   }
-  if (!info.data) return <div className="empty">Loading…</div>;
+  if (!info.data) return <div className="empty">{t("Loading…")}</div>;
   const inv = info.data;
   return (
     <div className="auth">
       <form className="card" onSubmit={submit}>
-        <h1>Join {inv.tenant_name}</h1>
+        <h1>{t("Join {tenant_name}", { tenant_name: inv.tenant_name })}</h1>
         <p className="sub">
           {inv.email}
           <br />
-          {ROLE_TEXT[inv.role]}
+          {t(ROLE_TEXT[inv.role])}
         </p>
         {!inv.existing_user && (
           <div className="field">
-            <label htmlFor="name">Your name</label>
+            <label htmlFor="name">{t("Your name")}</label>
             <input id="name" className="input" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
           </div>
         )}
         <div className="field">
-          <label htmlFor="pw">{inv.existing_user ? "Your existing password" : "Choose a password"}</label>
+          <label htmlFor="pw">{inv.existing_user ? t("Your existing password") : t("Choose a password")}</label>
           <input
             id="pw"
             className="input"
@@ -73,15 +74,15 @@ export function AcceptInvitePage() {
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={inv.existing_user ? "current-password" : "new-password"}
           />
-          {!inv.existing_user && <span className="hint">At least 10 characters.</span>}
+          {!inv.existing_user && <span className="hint">{t("At least 10 characters.")}</span>}
         </div>
         {accept.error && (
           <p className="error-text" role="alert">
-            {accept.error instanceof ApiError ? accept.error.message : "Could not reach the server."}
+            {accept.error instanceof ApiError ? accept.error.message : t("Could not reach the server.")}
           </p>
         )}
         <button className="btn primary" style={{ width: "100%" }} disabled={accept.isPending}>
-          {accept.isPending ? "Joining…" : "Join"}
+          {accept.isPending ? t("Joining…") : t("Join")}
         </button>
       </form>
     </div>

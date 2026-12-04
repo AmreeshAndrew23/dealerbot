@@ -383,3 +383,10 @@ h1, h2, h3 { text-wrap: balance; }
 .seg, .tabs { border-radius: 5px; }
 .bubble { border-radius: 6px; }
 .avatar { background: var(--hl); color: var(--hl-ink); font-family: var(--f-cond); font-weight: 800; }
+
+/* Regional languages (3 Dec 2026): pack words are longer, so the pack buttons and Add wrap
+   onto two lines instead of pushing the price off the phone screen. */
+html:not([lang="en"]) .product-ctl { flex-wrap: wrap; row-gap: 8px; }
+html:not([lang="en"]) .product-ctl .add-btn { margin-left: auto; }
+html:not([lang="en"]) .pack-seg button { min-width: 0; padding: 0 9px; }
+html:not([lang="en"]) .nowrap { white-space: normal; }

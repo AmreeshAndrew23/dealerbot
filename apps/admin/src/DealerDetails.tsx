@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorText, type DealerDetail, type Invite, type Profile } from "./api";
+import { t, tk, tn, locale } from "@fmcg/i18n";
 
 type Values = Record<keyof Profile, string>;
 const KEYS: Array<keyof Profile> = [
@@ -14,7 +15,7 @@ const toValues = (p: Partial<Profile>): Values => Object.fromEntries(KEYS.map((k
 const toBody = (v: Values) =>
   Object.fromEntries(KEYS.map((k) => [k, k === "shop_count" ? (v[k].trim() ? Number(v[k]) : null) : v[k].trim() || null]));
 
-const SOFTWARE = ["Tally", "Busy", "Marg", "Vyapar", "Excel / paper", "Other"];
+const SOFTWARE = ["Tally", "Busy", "Marg", "Vyapar", tk("Excel / paper"), tk("Other")];
 
 function Field({ id, label, hint, wide, children }: { id: string; label: ReactNode; hint?: string; wide?: boolean; children: ReactNode }) {
   return (
@@ -34,74 +35,74 @@ function ProfileFields({ v, set, required }: { v: Values; set: (k: keyof Profile
   );
   return (
     <>
-      <h4 className="form-group">Owner / contact person</h4>
+      <h4 className="form-group">{t("Owner / contact person")}</h4>
       <div className="form-grid">
-        <Field id="p-contact_name" label={<>Name {required && req}</>}>
+        <Field id="p-contact_name" label={<>{t("Name")}{" "}{required && req}</>}>
           {input("contact_name", { required, minLength: 2, maxLength: 100, autoComplete: "off" })}
         </Field>
-        <Field id="p-contact_phone" label={<>Mobile (WhatsApp) {required && req}</>}>
+        <Field id="p-contact_phone" label={<>{t("Mobile (WhatsApp)")}{" "}{required && req}</>}>
           {input("contact_phone", { required, inputMode: "tel", placeholder: "98765 43210" })}
         </Field>
-        <Field id="p-alt_phone" label="Second phone" hint="Office, landline or another mobile.">
+        <Field id="p-alt_phone" label={t("Second phone")} hint={t("Office, landline or another mobile.")}>
           {input("alt_phone", { inputMode: "tel", placeholder: "044 2345 6789" })}
         </Field>
-        <Field id="p-contact_email" label="Contact email" hint="Leave empty to use the owner's login email.">
+        <Field id="p-contact_email" label={t("Contact email")} hint={t("Leave empty to use the owner's login email.")}>
           {input("contact_email", { type: "email", maxLength: 200 })}
         </Field>
       </div>
 
-      <h4 className="form-group">Business</h4>
+      <h4 className="form-group">{t("Business")}</h4>
       <div className="form-grid">
-        <Field id="p-legal_name" label="Legal name (as on GST)">
+        <Field id="p-legal_name" label={t("Legal name (as on GST)")}>
           {input("legal_name", { maxLength: 160 })}
         </Field>
         <Field id="p-gstin" label={<>GSTIN {required && req}</>}>
           {input("gstin", { required, maxLength: 20, placeholder: "33ABCDE1234F1Z5", style: { textTransform: "uppercase" } })}
         </Field>
-        <Field id="p-pan" label="PAN" hint="Leave empty to take it from the GSTIN.">
+        <Field id="p-pan" label={t("PAN")} hint={t("Leave empty to take it from the GSTIN.")}>
           {input("pan", { maxLength: 12, placeholder: "ABCDE1234F", style: { textTransform: "uppercase" } })}
         </Field>
-        <Field id="p-brands" label="Companies / brands they distribute" wide>
-          {input("brands", { maxLength: 300, placeholder: "e.g. Britannia, Parle, HUL" })}
+        <Field id="p-brands" label={t("Companies / brands they distribute")} wide>
+          {input("brands", { maxLength: 300, placeholder: t("e.g. Britannia, Parle, HUL") })}
         </Field>
-        <Field id="p-areas_served" label="Areas / beats served" wide>
-          {input("areas_served", { maxLength: 300, placeholder: "e.g. Anna Nagar, Ambattur, Avadi" })}
+        <Field id="p-areas_served" label={t("Areas / beats served")} wide>
+          {input("areas_served", { maxLength: 300, placeholder: t("e.g. Anna Nagar, Ambattur, Avadi") })}
         </Field>
-        <Field id="p-shop_count" label="Number of shops (about)">
+        <Field id="p-shop_count" label={t("Number of shops (about)")}>
           {input("shop_count", { type: "number", min: 0, max: 100000, inputMode: "numeric" })}
         </Field>
-        <Field id="p-billing_software" label="Billing software">
+        <Field id="p-billing_software" label={t("Billing software")}>
           <select id="p-billing_software" className="input" value={v.billing_software} onChange={(e) => set("billing_software", e.target.value)}>
-            <option value="">Not known</option>
+            <option value="">{t("Not known")}</option>
             {SOFTWARE.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>{t(s)}</option>
             ))}
             {v.billing_software && !SOFTWARE.includes(v.billing_software) && <option>{v.billing_software}</option>}
           </select>
         </Field>
       </div>
 
-      <h4 className="form-group">Address</h4>
+      <h4 className="form-group">{t("Address")}</h4>
       <div className="form-grid">
-        <Field id="p-address_line" label={<>Street address {required && req}</>} wide>
-          {input("address_line", { required, minLength: 5, maxLength: 300, autoComplete: "off", placeholder: "Door no., street, landmark" })}
+        <Field id="p-address_line" label={<>{t("Street address")}{" "}{required && req}</>} wide>
+          {input("address_line", { required, minLength: 5, maxLength: 300, autoComplete: "off", placeholder: t("Door no., street, landmark") })}
         </Field>
-        <Field id="p-city" label={<>City / town {required && req}</>}>
+        <Field id="p-city" label={<>{t("City / town")}{" "}{required && req}</>}>
           {input("city", { required, minLength: 2, maxLength: 80 })}
         </Field>
-        <Field id="p-district" label="District">
+        <Field id="p-district" label={t("District")}>
           {input("district", { maxLength: 80 })}
         </Field>
-        <Field id="p-state" label="State">
+        <Field id="p-state" label={t("State")}>
           {input("state", { maxLength: 80 })}
         </Field>
-        <Field id="p-pincode" label={<>PIN code {required && req}</>}>
-          {input("pincode", { required, pattern: "[1-9][0-9]{2} ?[0-9]{3}", title: "6-digit PIN code", inputMode: "numeric", maxLength: 7, placeholder: "600040" })}
+        <Field id="p-pincode" label={<>{t("PIN code")}{" "}{required && req}</>}>
+          {input("pincode", { required, pattern: "[1-9][0-9]{2} ?[0-9]{3}", title: t("6-digit PIN code"), inputMode: "numeric", maxLength: 7, placeholder: "600040" })}
         </Field>
       </div>
 
-      <h4 className="form-group">Notes for the App admin team</h4>
-      <Field id="p-admin_notes" label="Notes" hint="Only App admins see this (not the dealer).">
+      <h4 className="form-group">{t("Notes for the App admin team")}</h4>
+      <Field id="p-admin_notes" label={t("Notes")} hint={t("Only App admins see this (not the dealer).")}>
         <textarea id="p-admin_notes" className="input" rows={3} maxLength={2000} value={v.admin_notes} onChange={(e) => set("admin_notes", e.target.value)} />
       </Field>
     </>
@@ -172,20 +173,18 @@ export function AddDealerForm({
     <form className="panel-body" onSubmit={submit}>
       {title}
       <p className="muted">
-        Fields with {req} are needed. The owner gets a one-time link to choose their password; they then add their staff, products and shops.
-      </p>
+        {tn("Fields with {req} are needed. The owner gets a one-time link to choose their password; they then add their staff, products and shops.", { req })}</p>
       {lead && (
         <div className="lead-note">
-          From a website sign-up by <strong>{lead.name}</strong>. Check the details with them before adding.
-        </div>
+          {t("From a website sign-up by")}{" "}<strong>{lead.name}</strong>{t(". Check the details with them before adding.")}</div>
       )}
-      <h4 className="form-group">Dealer</h4>
+      <h4 className="form-group">{t("Dealer")}</h4>
       <div className="form-grid">
-        <Field id="dn" label={<>Dealer / business name {req}</>} hint="What their staff and shops will see.">
-          <input id="dn" className="input" required minLength={2} maxLength={100} placeholder="e.g. Sri Murugan Agencies" value={name} onChange={(e) => setName(e.target.value)} />
+        <Field id="dn" label={<>{tn("Dealer / business name {req}", { req })}</>} hint={t("What their staff and shops will see.")}>
+          <input id="dn" className="input" required minLength={2} maxLength={100} placeholder={t("e.g. Sri Murugan Agencies")} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field id="de" label={<>Owner's login email {req}</>} hint="They sign in to the staff dashboard with this email.">
-          <input id="de" className="input" type="email" required placeholder="owner@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field id="de" label={<>{tn("Owner's login email {req}", { req })}</>} hint={t("They sign in to the staff dashboard with this email.")}>
+          <input id="de" className="input" type="email" required placeholder={t("owner@example.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
       </div>
       <ProfileFields v={v} set={(k, val) => setV({ ...v, [k]: val })} required />
@@ -196,11 +195,10 @@ export function AddDealerForm({
       )}
       <div className="actions sticky-actions">
         <button className="btn primary" disabled={add.isPending}>
-          {add.isPending ? "Adding…" : "Add dealer"}
+          {add.isPending ? t("Adding…") : t("Add dealer")}
         </button>
         <button type="button" className="btn" onClick={onCancel}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
       </div>
     </form>
   );
@@ -218,24 +216,24 @@ export function BusinessDetails({ dealer, onDone }: { dealer: DealerDetail; onDo
     },
   });
   const rows: Array<[string, ReactNode]> = [
-    ["Contact", [dealer.contact_name, dealer.contact_phone].filter(Boolean).join(" · ") || null],
-    ["Second phone", dealer.alt_phone],
-    ["Email", dealer.contact_email],
-    ["Legal name", dealer.legal_name],
+    [t("Contact"), [dealer.contact_name, dealer.contact_phone].filter(Boolean).join(" · ") || null],
+    [t("Second phone"), dealer.alt_phone],
+    [t("Email"), dealer.contact_email],
+    [t("Legal name"), dealer.legal_name],
     ["GSTIN", dealer.gstin],
     ["PAN", dealer.pan],
-    ["Address", [dealer.address_line, dealer.city, dealer.district, dealer.state, dealer.pincode].filter(Boolean).join(", ") || null],
-    ["Distributes", dealer.brands],
-    ["Areas", dealer.areas_served],
-    ["Shops (about)", dealer.shop_count == null ? null : String(dealer.shop_count)],
-    ["Billing software", dealer.billing_software],
-    ["Notes", dealer.admin_notes],
+    [t("Address"), [dealer.address_line, dealer.city, dealer.district, dealer.state, dealer.pincode].filter(Boolean).join(", ") || null],
+    [t("Distributes"), dealer.brands],
+    [t("Areas"), dealer.areas_served],
+    [t("Shops (about)"), dealer.shop_count == null ? null : String(dealer.shop_count)],
+    [t("Billing software"), dealer.billing_software],
+    [t("Notes"), dealer.admin_notes],
   ];
   const missing = rows.filter(([, val]) => !val).length;
   return (
     <section className="block">
       <div className="block-head">
-        <h3>Business details</h3>
+        <h3>{t("Business details")}</h3>
         {!editing && (
           <button
             className="btn small"
@@ -244,7 +242,7 @@ export function BusinessDetails({ dealer, onDone }: { dealer: DealerDetail; onDo
               setEditing(true);
             }}
           >
-            {missing === rows.length ? "Add details" : "Edit"}
+            {missing === rows.length ? t("Add details") : t("Edit")}
           </button>
         )}
       </div>
@@ -263,11 +261,10 @@ export function BusinessDetails({ dealer, onDone }: { dealer: DealerDetail; onDo
           )}
           <div className="actions">
             <button className="btn primary" disabled={save.isPending}>
-              {save.isPending ? "Saving…" : "Save details"}
+              {save.isPending ? t("Saving…") : t("Save details")}
             </button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
           </div>
         </form>
       ) : (
@@ -286,7 +283,7 @@ export function BusinessDetails({ dealer, onDone }: { dealer: DealerDetail; onDo
           )}
           {missing > 0 && (
             <p className="details-missing">
-              <strong>Not added yet:</strong>{" "}
+              <strong>{t("Not added yet:")}</strong>{" "}
               {rows
                 .filter(([, val]) => !val)
                 .map(([k]) => k)
@@ -308,8 +305,8 @@ export interface Lead extends LeadPrefill {
   dealer_name: string | null;
 }
 
-const STATUS_LABEL: Record<Lead["status"], string> = { new: "New", contacted: "Contacted", added: "Added as dealer", closed: "Closed" };
-const when = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const STATUS_LABEL: Record<Lead["status"], string> = { new: tk("New"), contacted: tk("Contacted"), added: tk("Added as dealer"), closed: tk("Closed") };
+const when = (s: string) => new Date(s).toLocaleString(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function useLeads() {
   return useQuery({ queryKey: ["leads"], queryFn: () => api<{ leads: Lead[] }>("/leads"), refetchInterval: 60_000 });
@@ -327,26 +324,24 @@ export function Leads({ onAddDealer, onOpenDealer, title }: { onAddDealer: (l: L
   return (
     <div className="panel-body">
       {title}
-      <p className="muted">People who filled in the form on the OrderLion website. Call or WhatsApp them, then add dealers from here.</p>
-      <div className="chips" role="group" aria-label="Show">
+      <p className="muted">{t("People who filled in the form on the OrderLion website. Call or WhatsApp them, then add dealers from here.")}</p>
+      <div className="chips" role="group" aria-label={t("Show")}>
         <button className="chip" aria-pressed={show === "open"} onClick={() => setShow("open")}>
-          To follow up
-        </button>
+          {t("To follow up")}</button>
         <button className="chip" aria-pressed={show === "all"} onClick={() => setShow("all")}>
-          All
-        </button>
+          {t("All")}</button>
       </div>
-      {q.isPending && <p className="note">Loading…</p>}
+      {q.isPending && <p className="note">{t("Loading…")}</p>}
       {q.error && <p className="error-text">{errorText(q.error)}</p>}
-      {q.data && leads.length === 0 && <p className="note">{show === "open" ? "No sign-ups waiting. New ones from the website appear here." : "No sign-ups yet."}</p>}
+      {q.data && leads.length === 0 && <p className="note">{show === "open" ? t("No sign-ups waiting. New ones from the website appear here.") : t("No sign-ups yet.")}</p>}
       <ul className="lead-list">
         {leads.map((l) => (
           <li key={l.id} className={`lead ${l.status}`}>
             <div className="lead-top">
-              <span className={`kind ${l.kind}`}>{l.kind === "dealer" ? "Dealer" : "Shop"}</span>
+              <span className={`kind ${l.kind}`}>{l.kind === "dealer" ? t("Dealer") : t("Shop")}</span>
               <strong>{l.business || l.name}</strong>
               <span className="muted small">{when(l.created_at)}</span>
-              <span className={`lead-status ${l.status}`}>{STATUS_LABEL[l.status]}</span>
+              <span className={`lead-status ${l.status}`}>{t(STATUS_LABEL[l.status])}</span>
             </div>
             <div className="lead-who">
               {l.business && <span>{l.name}</span>}
@@ -360,36 +355,32 @@ export function Leads({ onAddDealer, onOpenDealer, title }: { onAddDealer: (l: L
             {(l.address_line || l.gstin || l.pan) && (
               <div className="lead-who">
                 {l.address_line && <span>{[l.address_line, l.pincode].filter(Boolean).join(" - ")}</span>}
-                {l.gstin && <span>GSTIN {l.gstin}</span>}
-                {l.pan && <span>PAN {l.pan}</span>}
+                {l.gstin && <span>{t("GSTIN {gstin}", { gstin: l.gstin })}</span>}
+                {l.pan && <span>{t("PAN {pan}", { pan: l.pan })}</span>}
               </div>
             )}
             {l.message && <p className="lead-msg">{l.message}</p>}
             <div className="actions">
               {l.status === "added" && l.tenant_id ? (
                 <button className="btn small" onClick={() => onOpenDealer(l.tenant_id!)}>
-                  Open {l.dealer_name}
+                  {t("Open {dealer_name}", { dealer_name: l.dealer_name })}
                 </button>
               ) : (
                 <>
                   {l.kind === "dealer" && (
                     <button className="btn small primary" onClick={() => onAddDealer(l)}>
-                      Add as dealer
-                    </button>
+                      {t("Add as dealer")}</button>
                   )}
                   {l.status === "new" && (
                     <button className="btn small" onClick={() => mark.mutate({ id: l.id, status: "contacted" })}>
-                      Mark contacted
-                    </button>
+                      {t("Mark contacted")}</button>
                   )}
                   {l.status !== "closed" ? (
                     <button className="btn small ghost" onClick={() => mark.mutate({ id: l.id, status: "closed" })}>
-                      Close
-                    </button>
+                      {t("Close")}</button>
                   ) : (
                     <button className="btn small ghost" onClick={() => mark.mutate({ id: l.id, status: "new" })}>
-                      Reopen
-                    </button>
+                      {t("Reopen")}</button>
                   )}
                 </>
               )}

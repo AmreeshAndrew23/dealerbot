@@ -1,4 +1,5 @@
 import { Icon } from "../icons";
+import { t } from "@fmcg/i18n";
 
 export function ComingSoon({ title, icon, points }: { title: string; icon: string; points: string[] }) {
   return (
@@ -9,7 +10,7 @@ export function ComingSoon({ title, icon, points }: { title: string; icon: strin
           <Icon name={icon} size={26} />
         </span>
         <div>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>Coming in the next step</div>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>{t("Coming in the next step")}</div>
           <ul>
             {points.map((p) => (
               <li key={p}>{p}</li>

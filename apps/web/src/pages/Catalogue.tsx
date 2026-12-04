@@ -4,13 +4,14 @@ import { api, ApiError, type ImportResult, type Learning, type Product, type Pro
 import { fmtFull } from "../format";
 import { useMe } from "../auth";
 import { Icon } from "../icons";
+import { t, tk } from "@fmcg/i18n";
 
 const rupees = (v: string) => `₹${v}`;
 const packText = (p: Record<string, number>, base: string) =>
   Object.entries(p)
     .filter(([u]) => u !== base)
     .map(([u, n]) => `${u.toLowerCase()} = ${n} ${base.toLowerCase()}`)
-    .join(" · ") || `sold per ${base.toLowerCase()}`;
+    .join(" · ") || t("sold per {x}", { x: base.toLowerCase() });
 
 type Filter = "active" | "hidden" | "all";
 type Panel = { kind: "add" } | { kind: "edit"; product: Product } | { kind: "stock"; product: Product } | { kind: "import" } | null;
@@ -53,7 +54,7 @@ export function CataloguePage() {
 
   const toggle = useMutation({
     mutationFn: (p: Product) => api<Product>(`/v1/catalogue/products/${p.id}`, { method: "PATCH", body: { active: !p.active } }),
-    onSuccess: (p) => setNotice(`${p.name} is ${p.active ? "back in the catalogue" : "hidden. Shops will not be offered it"}.`),
+    onSuccess: (p) => setNotice(`${p.name} is ${p.active ? "back in the catalogue" : t("hidden. Shops will not be offered it")}.`),
     onSettled: refresh,
   });
 
@@ -73,21 +74,18 @@ export function CataloguePage() {
     <div className="page" ref={top}>
       <div className="page-head">
         <div>
-          <h1>Products</h1>
-          <p className="sub">The assistant uses these product names, pack sizes and prices in the app and on WhatsApp. Changes apply to the next message.</p>
+          <h1>{t("Products")}</h1>
+          <p className="sub">{t("The assistant uses these product names, pack sizes and prices in the app and on WhatsApp. Changes apply to the next message.")}</p>
         </div>
         <div className="head-actions">
-          <a className="btn" href="/v1/catalogue/export.csv" download title="Your current items, prices and stock, ready to edit and upload back">
-            <Icon name="download" size={16} /> Download list
-          </a>
+          <a className="btn" href="/v1/catalogue/export.csv" download title={t("Your current items, prices and stock, ready to edit and upload back")}>
+            <Icon name="download" size={16} /> {" "}{t("Download list")}</a>
           {canEdit && (
             <>
-              <button className="btn" onClick={() => open({ kind: "import" })} title="Add or change many products from an Excel or CSV sheet. The template is in there.">
-                <Icon name="upload" size={16} /> Bulk upload
-              </button>
+              <button className="btn" onClick={() => open({ kind: "import" })} title={t("Add or change many products from an Excel or CSV sheet. The template is in there.")}>
+                <Icon name="upload" size={16} /> {" "}{t("Bulk upload")}</button>
               <button className="btn primary" onClick={() => open({ kind: "add" })}>
-                <Icon name="plus" size={16} /> Add product
-              </button>
+                <Icon name="plus" size={16} /> {" "}{t("Add product")}</button>
             </>
           )}
         </div>
@@ -98,7 +96,7 @@ export function CataloguePage() {
           {notice}
         </div>
       )}
-      {toggle.error && <p className="error-text">{toggle.error instanceof ApiError ? toggle.error.message : "Could not save the change."}</p>}
+      {toggle.error && <p className="error-text">{toggle.error instanceof ApiError ? toggle.error.message : t("Could not save the change.")}</p>}
 
       {panel?.kind === "add" && (
         <ProductForm
@@ -149,12 +147,12 @@ export function CataloguePage() {
       <div className="toolbar">
         <div className="search">
           <Icon name="search" size={16} />
-          <input className="input" type="search" placeholder="Search name, SKU or what shops call it" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products" />
+          <input className="input" type="search" placeholder={t("Search name, SKU or what shops call it")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("Search products")} />
         </div>
-        <div className="seg" role="group" aria-label="Show">
+        <div className="seg" role="group" aria-label={t("Show")}>
           {(["active", "hidden", "all"] as const).map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === "active" ? "Active" : f === "hidden" ? "Hidden" : "All"} {counts[f]}
+              {f === "active" ? t("Active") : f === "hidden" ? t("Hidden") : t("All")} {counts[f]}
             </button>
           ))}
         </div>
@@ -172,27 +170,25 @@ export function CataloguePage() {
           </colgroup>
           <thead>
             <tr>
-              <th>Product</th>
-              <th>Pack sizes</th>
-              <th>In stock</th>
+              <th>{t("Product")}</th>
+              <th>{t("Pack sizes")}</th>
+              <th>{t("In stock")}</th>
               <th className="num">MRP</th>
-              <th className="num" title="What shops pay. Below it: your purchase rate and margin">
-                Selling rate
-              </th>
-              <th>{canEdit ? <span className="sr-only">Actions</span> : null}</th>
+              <th className="num" title={t("What shops pay. Below it: your purchase rate and margin")}>
+                {t("Selling rate")}</th>
+              <th>{canEdit ? <span className="sr-only">{t("Actions")}</span> : null}</th>
             </tr>
           </thead>
           <tbody>
             {list.isPending && (
               <tr>
-                <td colSpan={6}>Loading…</td>
+                <td colSpan={6}>{t("Loading…")}</td>
               </tr>
             )}
             {list.error && (
               <tr>
                 <td colSpan={6} className="error-text">
-                  Could not load the catalogue.
-                </td>
+                  {t("Could not load the catalogue.")}</td>
               </tr>
             )}
             {list.data && shown.length === 0 && (
@@ -201,9 +197,9 @@ export function CataloguePage() {
                   <div className="empty">
                     {products.length === 0
                       ? canEdit
-                        ? "No products yet. Add one, or upload your price list as a CSV."
-                        : "No products yet."
-                      : "No products match."}
+                        ? t("No products yet. Add one, or upload your price list as a CSV.")
+                        : t("No products yet.")
+                      : t("No products match.")}
                   </div>
                 </td>
               </tr>
@@ -213,11 +209,11 @@ export function CataloguePage() {
                 key={p.id}
                 className={`${p.active ? "" : "row-hidden"}${canEdit ? " clickable" : ""}`}
                 onClick={canEdit ? () => open({ kind: "edit", product: p }) : undefined}
-                title={canEdit ? "Click to edit" : undefined}
+                title={canEdit ? t("Click to edit") : undefined}
               >
                 <td>
                   <div style={{ fontWeight: 600 }}>
-                    {p.name} {!p.active && <span className="badge neutral">Hidden</span>}
+                    {p.name} {!p.active && <span className="badge neutral">{t("Hidden")}</span>}
                   </div>
                   <div className="cell-sub">
                     {p.sku}
@@ -225,12 +221,12 @@ export function CataloguePage() {
                   </div>
                   {p.aliases.length > 0 && (
                     <div className="cell-sub aliases" title={p.aliases.join(", ")}>
-                      Also: {p.aliases.join(", ")}
+                      {t("Also: {x}", { x: p.aliases.join(", ") })}
                     </div>
                   )}
                 </td>
                 <td>
-                  <span className="stack-label">Packs </span>
+                  <span className="stack-label">{t("Packs")}{" "}</span>
                   <span className="pack-list">
                     {Object.entries(p.pack_units)
                       .filter(([u]) => u !== p.base_unit)
@@ -240,15 +236,15 @@ export function CataloguePage() {
                           {u.toLowerCase()} <b>{n}</b>
                         </span>
                       ))}
-                    {Object.keys(p.pack_units).every((u) => u === p.base_unit) && <span className="cell-sub">per {p.base_unit.toLowerCase()}</span>}
+                    {Object.keys(p.pack_units).every((u) => u === p.base_unit) && <span className="cell-sub">{t("per {x}", { x: p.base_unit.toLowerCase() })}</span>}
                   </span>
                 </td>
                 <td>
-                  <span className="stack-label">In stock </span>
+                  <span className="stack-label">{t("In stock")}{" "}</span>
                   {p.stock === null ? (
-                    <span className="cell-sub">Not tracked</span>
+                    <span className="cell-sub">{t("Not tracked")}</span>
                   ) : Number(p.stock) <= 0 ? (
-                    <span className="badge bad">Out of stock</span>
+                    <span className="badge bad">{t("Out of stock")}</span>
                   ) : (
                     <>
                       <strong>{stockBreakdown(p, Number(p.stock))}</strong>
@@ -263,7 +259,7 @@ export function CataloguePage() {
                   {rupees(p.mrp)}
                 </td>
                 <td className="num">
-                  <span className="stack-label">Selling rate </span>
+                  <span className="stack-label">{t("Selling rate")}{" "}</span>
                   <strong>{rupees(p.dealer_price)}</strong>
                   {p.purchase_rate !== null && <Margin cost={p.purchase_rate} sell={p.dealer_price} />}
                 </td>
@@ -271,13 +267,11 @@ export function CataloguePage() {
                   {canEdit && (
                     <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                       <button className="btn small primary" onClick={() => open({ kind: "stock", product: p })}>
-                        Stock
-                      </button>
+                        {t("Stock")}</button>
                       <button className="btn small" onClick={() => open({ kind: "edit", product: p })}>
-                        Edit
-                      </button>
+                        {t("Edit")}</button>
                       <button className={`btn small${p.active ? " danger" : ""}`} disabled={toggle.isPending} onClick={() => toggle.mutate(p)}>
-                        {p.active ? "Hide" : "Restore"}
+                        {p.active ? t("Hide") : t("Restore")}
                       </button>
                     </div>
                   )}
@@ -301,8 +295,7 @@ function Margin({ cost, sell }: { cost: string; sell: string }) {
   const m = s - c;
   return (
     <div className={`cell-sub margin${m < 0 ? " loss" : ""}`}>
-      cost {rupees(c.toFixed(2))} · margin {rupees(m.toFixed(2))} ({((m / c) * 100).toFixed(1)}%)
-    </div>
+      {t("cost {x} · margin {x2} ({x3}%)", { x: rupees(c.toFixed(2)), x2: rupees(m.toFixed(2)), x3: ((m / c) * 100).toFixed(1) })}</div>
   );
 }
 
@@ -356,7 +349,7 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
       let saved = await api<Product>(`/v1/catalogue/products/${product.id}`, { method: "PATCH", body });
       // Stock is a ledger: a changed count is recorded as a correction (or tracking stops if cleared).
       if (stockQty.trim() !== startStock || stockUnit !== product.base_unit) {
-        const stockBody = stockQty.trim() ? { mode: "set", quantity: Number(stockQty), unit: stockUnit, note: "Edited in product form" } : { mode: "untrack" };
+        const stockBody = stockQty.trim() ? { mode: "set", quantity: Number(stockQty), unit: stockUnit, note: t("Edited in product form") } : { mode: "untrack" };
         if (stockQty.trim() || product.stock !== null) {
           const { history: _h, ...p } = await api<Product & { history: unknown }>(`/v1/catalogue/products/${product.id}/stock`, { method: "POST", body: stockBody });
           saved = p;
@@ -385,53 +378,53 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
   };
 
   return (
-    <form className="card card-pad panel" onSubmit={submit} aria-label={product ? `Edit ${product.name}` : "Add product"}>
+    <form className="card card-pad panel" onSubmit={submit} aria-label={product ? `Edit ${product.name}` : t("Add product")}>
       <div className="panel-head">
-        <h2>{product ? `Edit ${product.name}` : "Add product"}</h2>
-        <button type="button" className="btn small" onClick={onClose} aria-label="Close">
+        <h2>{product ? `Edit ${product.name}` : t("Add product")}</h2>
+        <button type="button" className="btn small" onClick={onClose} aria-label={t("Close")}>
           <Icon name="close" size={16} />
         </button>
       </div>
 
       <div className="form-grid">
         <div className="field span-2">
-          <label htmlFor="p-name">Product name</label>
-          <input id="p-name" className="input" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Good Day Cashew Cookies Rs10" />
+          <label htmlFor="p-name">{t("Product name")}</label>
+          <input id="p-name" className="input" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Good Day Cashew Cookies Rs10")} />
           <Err f="name" />
         </div>
         <div className="field">
-          <label htmlFor="p-sku">SKU / item code</label>
-          <input id="p-sku" className="input" required value={sku} onChange={(e) => setSku(e.target.value)} placeholder="BR-GD-CASH-10" autoCapitalize="characters" />
+          <label htmlFor="p-sku">{t("SKU / item code")}</label>
+          <input id="p-sku" className="input" required value={sku} onChange={(e) => setSku(e.target.value)} placeholder={t("BR-GD-CASH-10")} autoCapitalize="characters" />
           <Err f="sku" />
         </div>
         <div className="field">
-          <label htmlFor="p-cat">Category</label>
-          <input id="p-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Biscuits" />
+          <label htmlFor="p-cat">{t("Category")}</label>
+          <input id="p-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t("Biscuits")} />
         </div>
 
         <div className="field">
-          <label htmlFor="p-base">Sold per (base unit)</label>
-          <input id="p-base" className="input" value={baseUnit} onChange={(e) => setBaseUnit(e.target.value)} placeholder="PCS" autoCapitalize="characters" />
+          <label htmlFor="p-base">{t("Sold per (base unit)")}</label>
+          <input id="p-base" className="input" value={baseUnit} onChange={(e) => setBaseUnit(e.target.value)} placeholder={t("PCS")} autoCapitalize="characters" />
           <Err f="base_unit" />
         </div>
         <div className="field">
-          <label htmlFor="p-mrp">MRP per {baseUnit.toUpperCase() || "PCS"} (₹)</label>
+          <label htmlFor="p-mrp">{t("MRP per")}{" "}{baseUnit.toUpperCase() || "PCS"} (₹)</label>
           <input id="p-mrp" className="input" required inputMode="decimal" value={mrp} onChange={(e) => setMrp(e.target.value)} placeholder="10.00" />
           <Err f="mrp" />
         </div>
         <div className="field">
-          <label htmlFor="p-cost">Purchase rate per {base} (₹)</label>
-          <input id="p-cost" className="input" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="7.90 (our cost)" />
+          <label htmlFor="p-cost">{t("Purchase rate per {base} (₹)", { base: base })}</label>
+          <input id="p-cost" className="input" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder={t("7.90 (our cost)")} />
           <Err f="purchase_rate" />
         </div>
         <div className="field">
-          <label htmlFor="p-price">Selling rate to shops per {base} (₹)</label>
+          <label htmlFor="p-price">{t("Selling rate to shops per {base} (₹)", { base: base })}</label>
           <input id="p-price" className="input" required inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="8.60" />
           <Err f="dealer_price" />
           {cost.trim() && price.trim() && <Margin cost={cost} sell={price} />}
         </div>
         <div className="field span-2">
-          <label htmlFor="p-stock">{product ? "Stock available now" : "Opening stock"}</label>
+          <label htmlFor="p-stock">{product ? t("Stock available now") : t("Opening stock")}</label>
           <div className="stock-inline">
             <input
               id="p-stock"
@@ -439,9 +432,9 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
               inputMode="numeric"
               value={stockQty}
               onChange={(e) => setStockQty(e.target.value)}
-              placeholder={product ? "empty = not tracked" : "e.g. 5"}
+              placeholder={product ? t("empty = not tracked") : "e.g. 5"}
             />
-            <select className="select" value={packChoices.includes(stockUnit) ? stockUnit : base} onChange={(e) => setStockUnit(e.target.value)} aria-label="Stock unit">
+            <select className="select" value={packChoices.includes(stockUnit) ? stockUnit : base} onChange={(e) => setStockUnit(e.target.value)} aria-label={t("Stock unit")}>
               {packChoices.map((u) => (
                 <option key={u} value={u}>
                   {u.toLowerCase()}
@@ -451,47 +444,46 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
           </div>
           <span className="hint">
             {product
-              ? "Changing it records a stock correction. For goods received, use the Stock button (adds to the count)."
-              : "Leave empty to not track stock. Shops can't order more than the stock."}
+              ? t("Changing it records a stock correction. For goods received, use the Stock button (adds to the count).")
+              : t("Leave empty to not track stock. Shops can't order more than the stock.")}
           </span>
           <Err f="stock_qty" />
           <Err f="quantity" />
         </div>
 
         <fieldset className="field span-2 packs">
-          <legend>Pack sizes</legend>
+          <legend>{t("Pack sizes")}</legend>
           {packs.map((r, i) => (
             <div className="pack-row" key={i}>
               <input
                 className="input"
-                aria-label={`Pack ${i + 1} unit`}
-                placeholder="BOX"
+                aria-label={t("Pack {x} unit", { x: i + 1 })}
+                placeholder={t("BOX")}
                 value={r.unit}
                 onChange={(e) => setPacks(packs.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))}
               />
               <span className="cell-sub">=</span>
               <input
                 className="input"
-                aria-label={`Pack ${i + 1} quantity`}
+                aria-label={t("Pack {x} quantity", { x: i + 1 })}
                 inputMode="numeric"
                 placeholder="12"
                 value={r.n}
                 onChange={(e) => setPacks(packs.map((x, j) => (j === i ? { ...x, n: e.target.value } : x)))}
               />
               <span className="cell-sub">{baseUnit.toUpperCase() || "PCS"}</span>
-              <button type="button" className="btn small" aria-label={`Remove pack ${i + 1}`} onClick={() => setPacks(packs.filter((_, j) => j !== i))}>
+              <button type="button" className="btn small" aria-label={t("Remove pack {x}", { x: i + 1 })} onClick={() => setPacks(packs.filter((_, j) => j !== i))}>
                 <Icon name="close" size={14} />
               </button>
             </div>
           ))}
           <button type="button" className="btn small" onClick={() => setPacks([...packs, { unit: "", n: "" }])}>
-            <Icon name="plus" size={14} /> Add pack size
-          </button>
+            <Icon name="plus" size={14} /> {" "}{t("Add pack size")}</button>
           <Err f="pack_units" />
         </fieldset>
 
         <div className="field span-2">
-          <label htmlFor="p-alias">Names shops use</label>
+          <label htmlFor="p-alias">{t("Names shops use")}</label>
           <textarea
             id="p-alias"
             className="textarea"
@@ -499,20 +491,19 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
             style={{ maxHeight: "none", resize: "vertical" }}
             value={aliases}
             onChange={(e) => setAliases(e.target.value)}
-            placeholder={"good day cashew\ngudday cashew\nகுட் டே முந்திரி"}
+            placeholder={t("good day cashew\ngudday cashew\nகுட் டே முந்திரி")}
           />
-          <span className="hint">One per line. English, Tanglish or Tamil spellings help the assistant understand orders.</span>
+          <span className="hint">{t("One per line. Spellings in English letters or in Tamil, Telugu, Hindi or Malayalam help the assistant understand orders.")}</span>
           <Err f="aliases" />
         </div>
       </div>
 
-      {save.error && !anyFieldErr && <p className="error-text">{save.error instanceof ApiError ? save.error.message : "Could not save the product."}</p>}
+      {save.error && !anyFieldErr && <p className="error-text">{save.error instanceof ApiError ? save.error.message : t("Could not save the product.")}</p>}
       <div className="panel-actions">
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button className="btn primary" disabled={save.isPending}>
-          {save.isPending ? "Saving…" : product ? "Save changes" : "Add product"}
+          {save.isPending ? t("Saving…") : product ? t("Save changes") : t("Add product")}
         </button>
       </div>
     </form>
@@ -522,16 +513,16 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
 // ---- CSV upload -------------------------------------------------------------------------------
 
 const FIELD_LABEL: Record<string, string> = {
-  name: "Name",
-  category: "Category",
-  base_unit: "Base unit",
-  pack_units: "Packs",
+  name: tk("Name"),
+  category: tk("Category"),
+  base_unit: tk("Base unit"),
+  pack_units: tk("Packs"),
   mrp: "MRP",
-  purchase_rate: "Purchase rate",
-  dealer_price: "Selling rate",
-  aliases: "Shop names for it",
-  active: "Active",
-  stock: "Stock (pcs)",
+  purchase_rate: tk("Purchase rate"),
+  dealer_price: tk("Selling rate"),
+  aliases: tk("Shop names for it"),
+  active: tk("Active"),
+  stock: tk("Stock (pcs)"),
 };
 
 function showValue(f: string, v: unknown): string {
@@ -571,9 +562,9 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
     setReadErr(null);
     run.reset();
     if (!f) return setFile(null);
-    if (f.size > 900_000) return setReadErr("This file is larger than 900 KB. Split it into smaller files.");
+    if (f.size > 900_000) return setReadErr(t("This file is larger than 900 KB. Split it into smaller files."));
     const text = await f.text();
-    if (text.includes("�")) setReadErr("Some characters could not be read. In Excel, save as “CSV UTF-8 (Comma delimited)” so Tamil names stay correct.");
+    if (text.includes("�")) setReadErr(t("Some characters could not be read. In Excel, save as “CSV UTF-8 (Comma delimited)” so names in Tamil and other languages stay correct."));
     setFile({ name: f.name, text });
   };
 
@@ -583,29 +574,25 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
   return (
     <div className="card card-pad panel">
       <div className="panel-head">
-        <h2>Bulk upload: items, rates and stock</h2>
-        <button type="button" className="btn small" onClick={onClose} aria-label="Close">
+        <h2>{t("Bulk upload: items, rates and stock")}</h2>
+        <button type="button" className="btn small" onClick={onClose} aria-label={t("Close")}>
           <Icon name="close" size={16} />
         </button>
       </div>
       <ol className="steps">
         <li>
-          <strong>Get the sheet.</strong> New list: <a href="/v1/catalogue/template.csv" download>download the template</a>. Changing your items:{" "}
-          <a href="/v1/catalogue/export.csv" download>download your current list</a>.
+          <strong>{t("Get the sheet.")}</strong> {" "}{t("New list:")}{" "}<a href="/v1/catalogue/template.csv" download>{t("download the template")}</a>{t(". Changing your items:")}{" "}
+          <a href="/v1/catalogue/export.csv" download>{t("download your current list")}</a>.
         </li>
         <li>
-          <strong>Fill it in Excel</strong>, one row per item: MRP, purchase rate, selling rate, stock. Rows with code <code>EXAMPLE-…</code> are skipped.
-        </li>
+          <strong>{t("Fill it in Excel")}</strong>{t(", one row per item: MRP, purchase rate, selling rate, stock. Rows with code")}{" "}<code>EXAMPLE-…</code> {" "}{t("are skipped.")}</li>
         <li>
-          <strong>Save as “CSV UTF-8 (Comma delimited)”</strong> so Tamil names stay correct.
-        </li>
+          <strong>{t("Save as “CSV UTF-8 (Comma delimited)”")}</strong> {" "}{t("so names in Tamil and other languages stay correct.")}</li>
         <li>
-          <strong>Upload it below</strong> and check the preview. Nothing is saved until you press Save.
-        </li>
+          <strong>{t("Upload it below")}</strong> {" "}{t("and check the preview. Nothing is saved until you press Save.")}</li>
       </ol>
       <button type="button" className="linkbtn guide-toggle" onClick={() => setShowGuide(!showGuide)} aria-expanded={showGuide}>
-        {showGuide ? "Hide" : "Show"} what each column means
-      </button>
+        {showGuide ? t("Hide") : t("Show")} {" "}{t("what each column means")}</button>
       {showGuide && guide.data && (
         <table className="table guide">
           <colgroup>
@@ -615,9 +602,9 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
           </colgroup>
           <thead>
             <tr>
-              <th>Column</th>
-              <th>What to enter</th>
-              <th>Example</th>
+              <th>{t("Column")}</th>
+              <th>{t("What to enter")}</th>
+              <th>{t("Example")}</th>
             </tr>
           </thead>
           <tbody>
@@ -625,7 +612,7 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
               <tr key={c.head}>
                 <td>
                   <strong>{c.head}</strong>
-                  {c.required && <span className="req"> required</span>}
+                  {c.required && <span className="req"> {" "}{t("required")}</span>}
                 </td>
                 <td>{c.help}</td>
                 <td>
@@ -637,8 +624,7 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
         </table>
       )}
       <p className="hint">
-        Items are matched by <strong>Item Code</strong>: new codes are added, existing ones are updated. Empty <strong>Stock Qty</strong> keeps the current stock.
-      </p>
+        {t("Items are matched by")}{" "}<strong>{t("Item Code")}</strong>{t(": new codes are added, existing ones are updated. Empty")}{" "}<strong>{t("Stock Qty")}</strong> {" "}{t("keeps the current stock.")}</p>
 
       <div className="upload-row">
         <input id="csv-file" type="file" accept=".csv,text/csv" onChange={(e) => void pick(e.target.files?.[0])} />
@@ -651,45 +637,42 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
               setPreview(null);
             }}
           />
-          Hide products that are not in this file (use when the file is your full price list)
-        </label>
+          {t("Hide products that are not in this file (use when the file is your full price list)")}</label>
       </div>
       {readErr && <p className="error-text">{readErr}</p>}
 
       {!preview && (
         <div className="panel-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
           <button className="btn primary" disabled={!file || run.isPending} onClick={() => run.mutate(true)}>
-            {run.isPending ? "Checking…" : "Check file"}
+            {run.isPending ? t("Checking…") : t("Check file")}
           </button>
         </div>
       )}
-      {run.error && <p className="error-text">{run.error instanceof ApiError ? run.error.message : "Could not read the file."}</p>}
+      {run.error && <p className="error-text">{run.error instanceof ApiError ? run.error.message : t("Could not read the file.")}</p>}
 
       {preview && (
         <div className="preview">
           <div className="preview-counts">
-            <span className="badge ok">{preview.counts.create} new</span>
-            <span className="badge bot">{preview.counts.update} changed</span>
-            <span className="badge neutral">{preview.counts.unchanged} unchanged</span>
-            {preview.counts.skipped > 0 && <span className="badge neutral">{preview.counts.skipped} example rows skipped</span>}
-            {preview.counts.hide > 0 && <span className="badge human">{preview.counts.hide} to hide</span>}
-            {preview.errors.length > 0 && <span className="badge bad">{preview.errors.length} with errors</span>}
+            <span className="badge ok">{t("{create} new", { create: preview.counts.create })}</span>
+            <span className="badge bot">{t("{update} changed", { update: preview.counts.update })}</span>
+            <span className="badge neutral">{t("{unchanged} unchanged", { unchanged: preview.counts.unchanged })}</span>
+            {preview.counts.skipped > 0 && <span className="badge neutral">{t("{skipped} example rows skipped", { skipped: preview.counts.skipped })}</span>}
+            {preview.counts.hide > 0 && <span className="badge human">{t("{hide} to hide", { hide: preview.counts.hide })}</span>}
+            {preview.errors.length > 0 && <span className="badge bad">{t("{length} with errors", { length: preview.errors.length })}</span>}
           </div>
 
           {preview.errors.length > 0 && (
             <div className="banner bad" role="alert">
               <div>
-                <strong>Nothing has been saved.</strong> Fix these rows in the file and upload it again:
-                <ul className="err-list">
+                <strong>{t("Nothing has been saved.")}</strong> {" "}{t("Fix these rows in the file and upload it again:")}<ul className="err-list">
                   {preview.errors.slice(0, 50).map((e, i) => (
                     <li key={i}>
-                      Line {e.line}: {e.message}
+                      {t("Line {line}: {message}", { line: e.line, message: e.message })}
                     </li>
                   ))}
-                  {preview.errors.length > 50 && <li>…and {preview.errors.length - 50} more</li>}
+                  {preview.errors.length > 50 && <li>{t("…and {x} more", { x: preview.errors.length - 50 })}</li>}
                 </ul>
               </div>
             </div>
@@ -700,14 +683,14 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
               {changes.slice(0, 200).map((c) => (
                 <li key={c.sku}>
                   <div>
-                    <span className={`badge ${c.action === "create" ? "ok" : "bot"}`}>{c.action === "create" ? "New" : "Changed"}</span> <strong>{c.name}</strong>{" "}
+                    <span className={`badge ${c.action === "create" ? "ok" : "bot"}`}>{c.action === "create" ? t("New") : t("Changed")}</span> <strong>{c.name}</strong>{" "}
                     <span className="cell-sub">{c.sku}</span>
                   </div>
                   {c.action === "update" && (
                     <div className="cell-sub">
                       {Object.entries(c.changes).map(([f, v]) => (
                         <div key={f}>
-                          {FIELD_LABEL[f] ?? f}: {showValue(f, v.from)} → <strong>{showValue(f, v.to)}</strong>
+                          {FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}: {showValue(f, v.from)} → <strong>{showValue(f, v.to)}</strong>
                         </div>
                       ))}
                     </div>
@@ -716,21 +699,20 @@ function ImportPanel({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
               ))}
               {preview.hide.map((h) => (
                 <li key={h.sku}>
-                  <span className="badge human">Hide</span> <strong>{h.name}</strong> <span className="cell-sub">{h.sku}</span>
+                  <span className="badge human">{t("Hide")}</span> <strong>{h.name}</strong> <span className="cell-sub">{h.sku}</span>
                 </li>
               ))}
-              {changes.length > 200 && <li className="cell-sub">…and {changes.length - 200} more</li>}
+              {changes.length > 200 && <li className="cell-sub">{t("…and {x} more", { x: changes.length - 200 })}</li>}
             </ul>
           )}
-          {preview.errors.length === 0 && total === 0 && <p className="hint">Everything in this file already matches the catalogue. Nothing to save.</p>}
+          {preview.errors.length === 0 && total === 0 && <p className="hint">{t("Everything in this file already matches the catalogue. Nothing to save.")}</p>}
 
           <div className="panel-actions">
             <button type="button" className="btn" onClick={onClose}>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
             {preview.errors.length === 0 && total > 0 && (
               <button className="btn primary" disabled={run.isPending} onClick={() => run.mutate(false)}>
-                {run.isPending ? "Saving…" : `Save ${total} change${total === 1 ? "" : "s"}`}
+                {run.isPending ? t("Saving…") : `Save ${total} change${total === 1 ? "" : "s"}`}
               </button>
             )}
           </div>
@@ -762,12 +744,12 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
     },
     onSuccess: (_r, v) => {
       const words = v.aliases.map((a) => `"${a}"`).join(", ");
-      done(v.decision === "approve" ? `${words} now mean${v.aliases.length === 1 ? "s" : ""} ${v.product}.` : `${words} will not be suggested for ${v.product} again.`);
+      done(v.decision === "approve" ? `${words} now mean${v.aliases.length === 1 ? "s" : ""} ${v.product}.` : t("{words} will not be suggested for {product} again.", { words: words, product: v.product }));
     },
   });
   const link = useMutation({
     mutationFn: (v: { id: string; sku_id: string; phrase: string; product: string }) => api(`/v1/catalogue/unmatched/${v.id}/link`, { method: "POST", body: { sku_id: v.sku_id } }),
-    onSuccess: (_r, v) => done(`"${v.phrase}" now means ${v.product}.`),
+    onSuccess: (_r, v) => done(t("\"{phrase}\" now means {product}.", { phrase: v.phrase, product: v.product })),
   });
   const ignore = useMutation({
     mutationFn: (v: { id: string; phrase: string }) => api(`/v1/catalogue/unmatched/${v.id}/ignore`, { method: "POST", body: {} }),
@@ -788,23 +770,22 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
     <div className="card card-pad panel review">
       <div className="panel-head review-head-row">
         <h2>
-          Words shops used <span className="badge human">{n} to check</span>
+          {t("Words shops used")}{" "}<span className="badge human">{t("{n} to check", { n: n })}</span>
         </h2>
         <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "Hide" : "Review now"}
+          {open ? t("Hide") : t("Review now")}
         </button>
       </div>
       {!open && (
         <p className="hint" style={{ margin: 0 }}>
           {groups.length > 0 ? `${groups.length} product${groups.length === 1 ? "" : "s"}, for example "${s[0]!.alias}" → ${s[0]!.product_name}. ` : ""}
-          Approve the right ones and the assistant understands them next time without asking.
-        </p>
+          {t("Approve the right ones and the assistant understands them next time without asking.")}</p>
       )}
-      {open && err && <p className="error-text">{err instanceof ApiError ? err.message : "Could not save."}</p>}
+      {open && err && <p className="error-text">{err instanceof ApiError ? err.message : t("Could not save.")}</p>}
 
       {open && groups.length > 0 && (
         <>
-          <h3>Shops picked a product for these words</h3>
+          <h3>{t("Shops picked a product for these words")}</h3>
           <ul className="review-list">
             {groups.map((g) => (
               <li key={g[0]!.sku_id}>
@@ -812,11 +793,11 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
                   <strong>{g[0]!.product_name}</strong>
                   <span className="alias-chips">
                     {g.map((x) => (
-                      <span key={x.id} className="alias-chip" title={x.times_seen === 1 ? "Seen once" : `Seen ${x.times_seen} times`}>
+                      <span key={x.id} className="alias-chip" title={x.times_seen === 1 ? t("Seen once") : t("Seen {times_seen} times", { times_seen: x.times_seen })}>
                         "{x.alias}"
                         {g.length > 1 && (
                           <button
-                            aria-label={`Not right: ${x.alias}`}
+                            aria-label={t("Not right: {alias}", { alias: x.alias })}
                             disabled={busy}
                             onClick={() => review.mutate({ ids: [x.id], decision: "reject", aliases: [x.alias], product: x.product_name })}
                           >
@@ -833,14 +814,13 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
                     disabled={busy}
                     onClick={() => review.mutate({ ids: g.map((x) => x.id), decision: "reject", aliases: g.map((x) => x.alias), product: g[0]!.product_name })}
                   >
-                    Not right
-                  </button>
+                    {t("Not right")}</button>
                   <button
                     className="btn small primary"
                     disabled={busy}
                     onClick={() => review.mutate({ ids: g.map((x) => x.id), decision: "approve", aliases: g.map((x) => x.alias), product: g[0]!.product_name })}
                   >
-                    {g.length === 1 ? "Approve" : `Approve ${g.length}`}
+                    {g.length === 1 ? t("Approve") : `Approve ${g.length}`}
                   </button>
                 </div>
               </li>
@@ -851,7 +831,7 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
 
       {open && u.length > 0 && (
         <>
-          <h3>Names the assistant could not find</h3>
+          <h3>{t("Names the assistant could not find")}</h3>
           <ul className="review-list">
             {u.map((x) => {
               const chosen = linkTo[x.id] ?? "";
@@ -863,8 +843,8 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
                     <span className="cell-sub"> · {x.times_seen === 1 ? "once" : `${x.times_seen} times`}</span>
                   </div>
                   <div className="row-actions">
-                    <select className="select link-select" value={chosen} onChange={(e) => setLinkTo({ ...linkTo, [x.id]: e.target.value })} aria-label={`Product for ${x.example}`}>
-                      <option value="">Choose product…</option>
+                    <select className="select link-select" value={chosen} onChange={(e) => setLinkTo({ ...linkTo, [x.id]: e.target.value })} aria-label={t("Product for {example}", { example: x.example })}>
+                      <option value="">{t("Choose product…")}</option>
                       {active.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
@@ -876,11 +856,9 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
                       disabled={busy || !product}
                       onClick={() => product && link.mutate({ id: x.id, sku_id: product.id, phrase: x.example, product: product.name })}
                     >
-                      Link
-                    </button>
+                      {t("Link")}</button>
                     <button className="btn small" disabled={busy} onClick={() => ignore.mutate({ id: x.id, phrase: x.example })}>
-                      Ignore
-                    </button>
+                      {t("Ignore")}</button>
                   </div>
                 </li>
               );
@@ -895,11 +873,11 @@ function ReviewPanel({ products, onChanged, onNotice }: { products: Product[]; o
 // ---- Stock --------------------------------------------------------------------------------------
 
 const MOVE_TEXT: Record<StockMovement["kind"], string> = {
-  SET: "Count set",
-  RECEIVE: "Stock received",
-  ORDER: "Ordered on chat",
-  RELEASE: "Returned (order rejected/cancelled)",
-  UNTRACK: "Stopped tracking",
+  SET: tk("Count set"),
+  RECEIVE: tk("Stock received"),
+  ORDER: tk("Ordered on chat"),
+  RELEASE: tk("Returned (order rejected/cancelled)"),
+  UNTRACK: tk("Stopped tracking"),
 };
 
 /**
@@ -941,18 +919,18 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
   return (
     <div className="card card-pad panel">
       <div className="panel-head">
-        <h2>Stock: {p.name}</h2>
-        <button type="button" className="btn small" onClick={onClose} aria-label="Close">
+        <h2>{t("Stock: {name}", { name: p.name })}</h2>
+        <button type="button" className="btn small" onClick={onClose} aria-label={t("Close")}>
           <Icon name="close" size={16} />
         </button>
       </div>
 
       <div className="stock-now">
         <div>
-          <div className="cell-sub">Available to sell now</div>
+          <div className="cell-sub">{t("Available to sell now")}</div>
           {tracked ? (
             <div className="stock-big">
-              {current <= 0 ? <span className="badge bad">Out of stock</span> : stockBreakdown(p, current)}
+              {current <= 0 ? <span className="badge bad">{t("Out of stock")}</span> : stockBreakdown(p, current)}
               <span className="cell-sub">
                 {" "}
                 = {current} {unitName(p.base_unit)}
@@ -960,7 +938,7 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
             </div>
           ) : (
             <div className="stock-big">
-              Not tracked <span className="cell-sub">(shops can order any quantity)</span>
+              {t("Not tracked")}{" "}<span className="cell-sub">{t("(shops can order any quantity)")}</span>
             </div>
           )}
         </div>
@@ -974,21 +952,20 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
           if (valid) save.mutate({ mode, quantity: n, unit, note: note.trim() || undefined });
         }}
       >
-        <div className="seg" role="group" aria-label="Stock change">
+        <div className="seg" role="group" aria-label={t("Stock change")}>
           <button type="button" aria-pressed={mode === "add"} onClick={() => setMode("add")} disabled={!tracked}>
-            Add received stock
-          </button>
+            {t("Add received stock")}</button>
           <button type="button" aria-pressed={mode === "set"} onClick={() => setMode("set")}>
-            {tracked ? "Correct the count" : "Start tracking"}
+            {tracked ? t("Correct the count") : t("Start tracking")}
           </button>
         </div>
         <div className="stock-row">
           <label className="field" style={{ margin: 0 }}>
-            <span>{mode === "add" ? "Received" : "Available now"}</span>
+            <span>{mode === "add" ? t("Received") : t("Available now")}</span>
             <input className="input" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" autoFocus />
           </label>
           <label className="field" style={{ margin: 0 }}>
-            <span>Pack</span>
+            <span>{t("Pack")}</span>
             <select className="select" value={unit} onChange={(e) => setUnit(e.target.value)}>
               {units.map(([u, k]) => (
                 <option key={u} value={u}>
@@ -999,36 +976,34 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
             </select>
           </label>
           <label className="field" style={{ margin: 0, flex: "2 1 200px" }}>
-            <span>Note (optional)</span>
-            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={mode === "add" ? "e.g. Invoice 4521 from Britannia" : "e.g. Shelf count 12 Nov"} />
+            <span>{t("Note (optional)")}</span>
+            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={mode === "add" ? t("e.g. Invoice 4521 from Britannia") : t("e.g. Shelf count 12 Nov")} />
           </label>
         </div>
         {valid && (
           <p className="hint">
-            {mode === "add" ? `+${pieces} ${unitName(p.base_unit)}. ` : ""}New stock: <strong>{after} {unitName(p.base_unit)}</strong>
-            {after > 0 ? ` (${stockBreakdown(p, after)})` : " (out of stock: shops cannot order it)"}
+            {mode === "add" ? `+${pieces} ${unitName(p.base_unit)}. ` : ""}{t("New stock:")}{" "}<strong>{after} {unitName(p.base_unit)}</strong>
+            {after > 0 ? ` (${stockBreakdown(p, after)})` : t(" (out of stock: shops cannot order it)")}
           </p>
         )}
-        {qty.trim() !== "" && !valid && <p className="error-text">Enter a whole number{per > 1 ? ` of ${unitName(unit)}` : ""}.</p>}
-        {save.error && <p className="error-text">{save.error instanceof ApiError ? save.error.message : "Could not save."}</p>}
+        {qty.trim() !== "" && !valid && <p className="error-text">{t("Enter a whole number")}{per > 1 ? ` of ${unitName(unit)}` : ""}.</p>}
+        {save.error && <p className="error-text">{save.error instanceof ApiError ? save.error.message : t("Could not save.")}</p>}
         <div className="panel-actions" style={{ justifyContent: "space-between" }}>
           {tracked ? (
             <button type="button" className="linkbtn muted" onClick={() => save.mutate({ mode: "untrack" })} disabled={save.isPending}>
-              Stop tracking stock for this product
-            </button>
+              {t("Stop tracking stock for this product")}</button>
           ) : (
             <span />
           )}
           <button className="btn primary" disabled={!valid || save.isPending}>
-            {save.isPending ? "Saving…" : mode === "add" ? "Add stock" : "Save count"}
+            {save.isPending ? t("Saving…") : mode === "add" ? t("Add stock") : t("Save count")}
           </button>
         </div>
       </form>
 
       <h3 className="section-title" style={{ marginTop: 14 }}>
-        Recent stock changes
-      </h3>
-      {history.data && history.data.history.length === 0 && <p className="hint">No changes yet.</p>}
+        {t("Recent stock changes")}</h3>
+      {history.data && history.data.history.length === 0 && <p className="hint">{t("No changes yet.")}</p>}
       {history.data && history.data.history.length > 0 && (
         <ul className="change-list">
           {history.data.history.map((h, i) => {
@@ -1036,10 +1011,10 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
             return (
               <li key={i}>
                 <div>
-                  <strong>{MOVE_TEXT[h.kind]}</strong>
+                  <strong>{t(MOVE_TEXT[h.kind])}</strong>
                   {h.kind === "SET" ? ` to ${q}` : h.kind !== "UNTRACK" ? ` ${q > 0 ? "+" : ""}${q}` : ""} {h.kind !== "UNTRACK" ? unitName(p.base_unit) : ""}
                   {h.order_number ? ` · ORD-${h.order_number.padStart(6, "0")}` : ""}
-                  {h.balance_after !== null ? <span className="cell-sub"> → {Number(h.balance_after)} left</span> : null}
+                  {h.balance_after !== null ? <span className="cell-sub"> {" "}{t("→ {balance_after} left", { balance_after: Number(h.balance_after) })}</span> : null}
                 </div>
                 <div className="cell-sub">
                   {fmtFull(h.at)}

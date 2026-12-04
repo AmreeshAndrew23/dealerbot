@@ -3,6 +3,7 @@
 // Recording needs HTTPS (or localhost) and the browser's microphone permission.
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
+import { t } from "@fmcg/i18n";
 
 /** The architecture's limit for a voice order. */
 export const MAX_SECONDS = 120;
@@ -35,7 +36,7 @@ export async function transcribe(dealerId: string, audio: Blob): Promise<string>
   }
   if (!res.ok) {
     const e = json?.error ?? {};
-    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, e.message ?? "Could not send the recording. Please try again.");
+    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, e.message ?? t("Could not send the recording. Please try again."));
   }
   return String(json?.text ?? "");
 }
@@ -62,7 +63,7 @@ export function useRecorder(onDone: (audio: Blob) => void) {
       window.clearInterval(meter.current.poll);
       void meter.current.ctx.close().catch(() => undefined);
     }
-    rec.current?.stream.getTracks().forEach((t) => t.stop());
+    rec.current?.stream.getTracks().forEach((tv) => tv.stop());
     rec.current = null;
   };
   useEffect(() => () => {
@@ -78,10 +79,10 @@ export function useRecorder(onDone: (audio: Blob) => void) {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
       const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
-      setState({ kind: "error", message: denied ? "Allow the microphone for this site in your browser settings, then try again." : "No microphone was found on this device." });
+      setState({ kind: "error", message: denied ? t("Allow the microphone for this site in your browser settings, then try again.") : t("No microphone was found on this device.") });
       return;
     }
-    const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+    const mimeType = TYPES.find((tv) => MediaRecorder.isTypeSupported(tv));
     const r = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32_000 } : undefined);
     chunks.current = [];
     keep.current = true;
@@ -92,7 +93,7 @@ export function useRecorder(onDone: (audio: Blob) => void) {
       release();
       meter.current = null;
       if (!keep.current) setState({ kind: "idle" });
-      else if (voiced < MIN_VOICED_TICKS) setState({ kind: "error", message: "We could not hear you. Hold the phone closer and speak your order again." });
+      else if (voiced < MIN_VOICED_TICKS) setState({ kind: "error", message: t("We could not hear you. Hold the phone closer and speak your order again.") });
       else {
         setState({ kind: "working" });
         done.current(blob);

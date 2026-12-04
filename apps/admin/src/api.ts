@@ -1,3 +1,4 @@
+import { t } from "@fmcg/i18n";
 // Fetch wrapper for the /v1/admin API. Errors follow the PRD envelope.
 
 export class ApiError extends Error {
@@ -22,12 +23,12 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (!res.ok) {
     const e = json?.error ?? {};
     const field = e.details?.fields?.[0]?.message as string | undefined;
-    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, field ?? e.message ?? "Request failed.");
+    throw new ApiError(res.status, e.code ?? "HTTP_" + res.status, t(field ?? e.message ?? "Request failed."));
   }
   return json as T;
 }
 
-export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "Could not reach the server. Check your internet and try again.");
+export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : t("Could not reach the server. Check your internet and try again."));
 
 /** The staff dashboard's address: same site when hosted; its own dev server locally. */
 export const dashboardOrigin = import.meta.env.DEV ? "http://localhost:5180" : location.origin;

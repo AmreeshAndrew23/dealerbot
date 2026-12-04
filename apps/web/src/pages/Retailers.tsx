@@ -6,6 +6,7 @@ import { fmtAgo, fmtFull, fmtPhone } from "../format";
 import { useMe } from "../auth";
 import { Icon } from "../icons";
 import { ShopUpload } from "./ShopUpload";
+import { t } from "@fmcg/i18n";
 
 type Filter = "active" | "missing" | "inactive" | "all";
 
@@ -44,7 +45,7 @@ export function RetailersPage() {
 
   const toggle = useMutation({
     mutationFn: (r: Retailer) => api<Retailer>(`/v1/retailers/${r.id}`, { method: "PATCH", body: { active: !r.active } }),
-    onSuccess: (r) => setNotice(r.active ? `${r.shop_name} is connected again.` : `${r.shop_name} is disconnected. ${fmtPhone(r.phone)} will be told it is not connected.`),
+    onSuccess: (r) => setNotice(r.active ? t("{shop_name} is connected again.", { shop_name: r.shop_name }) : t("{shop_name} is disconnected. {phone} will be told it is not connected.", { shop_name: r.shop_name, phone: fmtPhone(r.phone) })),
     onSettled: refresh,
   });
 
@@ -67,29 +68,26 @@ export function RetailersPage() {
       return words.every((w) => hay.includes(w));
     });
     if (sort === "name") return found;
-    const t = (r: Retailer) => (r.last_order_at ? Date.parse(r.last_order_at) : Infinity);
-    return [...found].sort((a, b) => t(a) - t(b));
+    const tv = (r: Retailer) => (r.last_order_at ? Date.parse(r.last_order_at) : Infinity);
+    return [...found].sort((a, b) => tv(a) - tv(b));
   }, [retailers, q, filter, sort]);
 
   return (
     <div className="page" ref={top}>
       <div className="page-head">
         <div>
-          <h1>Shops</h1>
+          <h1>{t("Shops")}</h1>
           <p className="sub">
-            Only these numbers get your price list and can order. To let a shop order in the customer app, open it here and create an access code.
-          </p>
+            {t("Only these numbers get your price list and can order. To let a shop order in the customer app, open it here and create an access code.")}</p>
         </div>
         <div className="head-actions">
           {canEdit && (
             <button className="btn" onClick={() => open({ kind: "upload" })}>
-              <Icon name="upload" size={16} /> Bulk upload
-            </button>
+              <Icon name="upload" size={16} /> {" "}{t("Bulk upload")}</button>
           )}
           {canEdit && (
             <button className="btn primary" onClick={() => open({ kind: "add" })}>
-              <Icon name="plus" size={16} /> Add shop
-            </button>
+              <Icon name="plus" size={16} /> {" "}{t("Add shop")}</button>
           )}
         </div>
       </div>
@@ -99,7 +97,7 @@ export function RetailersPage() {
           {notice}
         </div>
       )}
-      {toggle.error && <p className="error-text">{toggle.error instanceof ApiError ? toggle.error.message : "Could not save the change."}</p>}
+      {toggle.error && <p className="error-text">{toggle.error instanceof ApiError ? toggle.error.message : t("Could not save the change.")}</p>}
 
       {panel?.kind === "upload" && (
         <ShopUpload
@@ -118,7 +116,7 @@ export function RetailersPage() {
           onClose={() => setPanel(null)}
           onSaved={(r) => {
             setPanel(null);
-            setNotice(`${r.shop_name} added. ${fmtPhone(r.phone)} can now order. Send them an app code to order in the app.`);
+            setNotice(t("{shop_name} added. {phone} can now order. Send them an app code to order in the app.", { shop_name: r.shop_name, phone: fmtPhone(r.phone) }));
             refresh();
           }}
         />
@@ -150,21 +148,21 @@ export function RetailersPage() {
       <div className="toolbar">
         <div className="search">
           <Icon name="search" size={16} />
-          <input className="input" type="search" placeholder="Search shop, person, area or number" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search shops" />
+          <input className="input" type="search" placeholder={t("Search shop, person, area or number")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("Search shops")} />
         </div>
         <label className="sort">
-          <span className="sr-only">Sort</span>
+          <span className="sr-only">{t("Sort")}</span>
           <select className="select" value={sort} onChange={(e) => setSort(e.target.value as "name" | "quiet")}>
-            <option value="name">Sort: name</option>
-            <option value="quiet">Sort: quiet longest</option>
+            <option value="name">{t("Sort: name")}</option>
+            <option value="quiet">{t("Sort: quiet longest")}</option>
           </select>
         </label>
-        <div className="seg" role="group" aria-label="Show">
+        <div className="seg" role="group" aria-label={t("Show")}>
           {(["active", "missing", "inactive", "all"] as const)
             .filter((f) => f !== "missing" || counts.missing > 0 || filter === "missing")
             .map((f) => (
               <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {f === "active" ? "Connected" : f === "missing" ? "Details missing" : f === "inactive" ? "Disconnected" : "All"} <span className="seg-n">{counts[f]}</span>
+                {f === "active" ? t("Connected") : f === "missing" ? t("Details missing") : f === "inactive" ? t("Disconnected") : t("All")} <span className="seg-n">{counts[f]}</span>
               </button>
             ))}
         </div>
@@ -174,27 +172,25 @@ export function RetailersPage() {
         <table className="table stack">
           <thead>
             <tr>
-              <th>Shop</th>
-              <th>Phone</th>
-              <th>Area</th>
-              <th>Status</th>
-              <th className="num">Last order</th>
-              <th>{canEdit ? <span className="sr-only">Actions</span> : null}</th>
+              <th>{t("Shop")}</th>
+              <th>{t("Phone")}</th>
+              <th>{t("Area")}</th>
+              <th>{t("Status")}</th>
+              <th className="num">{t("Last order")}</th>
+              <th>{canEdit ? <span className="sr-only">{t("Actions")}</span> : null}</th>
             </tr>
           </thead>
           <tbody>
             {list.isLoading && (
               <tr>
                 <td colSpan={6} className="cell-sub">
-                  Loading…
-                </td>
+                  {t("Loading…")}</td>
               </tr>
             )}
             {list.error && (
               <tr>
                 <td colSpan={6} className="error-text">
-                  Could not load shops.
-                </td>
+                  {t("Could not load shops.")}</td>
               </tr>
             )}
             {list.data && !shown.length && (
@@ -202,10 +198,10 @@ export function RetailersPage() {
                 <td colSpan={6}>
                   <div className="empty">
                     {retailers.length
-                      ? "No shop matches."
+                      ? t("No shop matches.")
                       : canEdit
-                        ? "No shops yet. Add each shop with the phone number it orders from."
-                        : "No shops yet. An owner or operator can add them."}
+                        ? t("No shops yet. Add each shop with the phone number it orders from.")
+                        : t("No shops yet. An owner or operator can add them.")}
                   </div>
                 </td>
               </tr>
@@ -219,59 +215,55 @@ export function RetailersPage() {
                   {r.notes && <div className="cell-sub">{r.notes}</div>}
                 </td>
                 <td>
-                  <span className="stack-label">Phone </span>
+                  <span className="stack-label">{t("Phone")}{" "}</span>
                   {fmtPhone(r.phone)}
                 </td>
                 <td>
-                  <span className="stack-label">Area </span>
+                  <span className="stack-label">{t("Area")}{" "}</span>
                   {r.area || r.city ? [r.area, r.city].filter(Boolean).join(", ") : <span className="cell-sub">-</span>}
                 </td>
                 <td>
-                  <span className="stack-label">Status </span>
+                  <span className="stack-label">{t("Status")}{" "}</span>
                   <div className="badge-stack">
                     {!r.active ? (
-                      <span className="badge neutral">Disconnected</span>
+                      <span className="badge neutral">{t("Disconnected")}</span>
                     ) : r.app_access ? (
-                      <span className="badge bot">On the app</span>
+                      <span className="badge bot">{t("On the app")}</span>
                     ) : (
-                      <span className="badge neutral">No app code yet</span>
+                      <span className="badge neutral">{t("No app code yet")}</span>
                     )}
                     {detailsMissing(r) && (
-                      <span className="badge warn" title="Owner, address, city, PIN, GSTIN or PAN missing. Edit to add them.">
-                        Details missing
-                      </span>
+                      <span className="badge warn" title={t("Owner, address, city, PIN, GSTIN or PAN missing. Edit to add them.")}>
+                        {t("Details missing")}</span>
                     )}
                   </div>
                 </td>
                 <td className="num">
-                  <span className="stack-label">Last order </span>
+                  <span className="stack-label">{t("Last order")}{" "}</span>
                   {r.last_order_at ? (
                     <span className={quiet(r.last_order_at) ? "quiet" : ""} title={fmtFull(r.last_order_at)}>
                       {fmtAgo(r.last_order_at)}
                     </span>
                   ) : (
-                    <span className="cell-sub">never</span>
+                    <span className="cell-sub">{t("never")}</span>
                   )}
                   <div className="cell-sub">
-                    {r.orders} order{r.orders === 1 ? "" : "s"}
+                    {r.orders} {" "}{t("order")}{r.orders === 1 ? "" : "s"}
                   </div>
                 </td>
                 <td>
                   {canEdit && (
                     <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                       {r.active && !r.app_access && (
-                        <button className="btn small primary" onClick={() => open({ kind: "edit", retailer: r })} title="Make an access code for the customer app and send it on WhatsApp">
-                          App code
-                        </button>
+                        <button className="btn small primary" onClick={() => open({ kind: "edit", retailer: r })} title={t("Make an access code for the customer app and send it on WhatsApp")}>
+                          {t("App code")}</button>
                       )}
                       {!r.active && (
                         <button className="btn small primary" disabled={toggle.isPending} onClick={() => toggle.mutate(r)}>
-                          Connect
-                        </button>
+                          {t("Connect")}</button>
                       )}
                       <button className="btn small" onClick={() => open({ kind: "edit", retailer: r })}>
-                        Edit
-                      </button>
+                        {t("Edit")}</button>
                     </div>
                   )}
                 </td>
@@ -326,39 +318,37 @@ function AppAccess({ retailer, onChanged }: { retailer: Retailer; onChanged?: ()
     <div className="app-access">
       <div className="app-access-head">
         <div>
-          <strong>Customer app</strong>
+          <strong>{t("Customer app")}</strong>
           <div className="hint">
             {access.on
               ? `Can sign in with ${fmtPhone(retailer.phone)} and the access code${access.at ? ` created ${fmtFull(access.at)}` : ""}.`
-              : "No access yet. Create a code so this shop can chat and order in the app."}
-            {!retailer.active && " This shop is disconnected, so it cannot sign in until you connect it again."}
+              : t("No access yet. Create a code so this shop can chat and order in the app.")}
+            {!retailer.active && t(" This shop is disconnected, so it cannot sign in until you connect it again.")}
           </div>
         </div>
         <div className="row-actions">
           <button type="button" className="btn small" disabled={create.isPending} onClick={() => create.mutate()}>
-            {create.isPending ? "Creating…" : access.on ? "Create new code" : "Create access code"}
+            {create.isPending ? t("Creating…") : access.on ? t("Create new code") : t("Create access code")}
           </button>
           {access.on && (
             <button type="button" className="btn small danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-              Remove access
-            </button>
+              {t("Remove access")}</button>
           )}
         </div>
       </div>
       {issued && (
         <div className="banner info app-access-code" role="status">
           <div>
-            Access code <strong className="code">{issued.code}</strong>. It is shown only now: send it to the shop. A new code signs out phones that used the old one.
-          </div>
-          <textarea className="textarea" readOnly rows={4} value={message} aria-label="Message to send to the shop" onFocus={(e) => e.currentTarget.select()} />
+            {t("Access code")}{" "}<strong className="code">{issued.code}</strong>{t(". It is shown only now: send it to the shop. A new code signs out phones that used the old one.")}</div>
+          <textarea className="textarea" readOnly rows={4} value={message} aria-label={t("Message to send to the shop")} onFocus={(e) => e.currentTarget.select()} />
           <div>
             <button type="button" className="btn small" onClick={copy}>
-              {copied ? "Copied" : "Copy message"}
+              {copied ? t("Copied") : t("Copy message")}
             </button>
           </div>
         </div>
       )}
-      {err && <p className="error-text">{err instanceof ApiError ? err.message : "Could not change app access."}</p>}
+      {err && <p className="error-text">{err instanceof ApiError ? err.message : t("Could not change app access.")}</p>}
     </div>
   );
 }
@@ -420,99 +410,97 @@ function RetailerForm({
   };
 
   return (
-    <form className="card card-pad panel" onSubmit={submit} aria-label={retailer ? `Edit ${retailer.shop_name}` : "Add shop"}>
+    <form className="card card-pad panel" onSubmit={submit} aria-label={retailer ? `Edit ${retailer.shop_name}` : t("Add shop")}>
       <div className="panel-head">
-        <h2>{retailer ? `Edit ${retailer.shop_name}` : "Add shop"}</h2>
-        <button type="button" className="btn small" onClick={onClose} aria-label="Close">
+        <h2>{retailer ? `Edit ${retailer.shop_name}` : t("Add shop")}</h2>
+        <button type="button" className="btn small" onClick={onClose} aria-label={t("Close")}>
           <Icon name="close" size={16} />
         </button>
       </div>
       <div className="form-grid">
-        <h3 className="form-section span-2">Shop and contact</h3>
+        <h3 className="form-section span-2">{t("Shop and contact")}</h3>
         <div className="field">
-          <label htmlFor="r-shop">Shop name</label>
-          <input id="r-shop" className="input" required value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Murugan Stores" />
-          <span className="hint">Printed on the shop's order copy.</span>
+          <label htmlFor="r-shop">{t("Shop name")}</label>
+          <input id="r-shop" className="input" required value={shop} onChange={(e) => setShop(e.target.value)} placeholder={t("Murugan Stores")} />
+          <span className="hint">{t("Printed on the shop's order copy.")}</span>
           <Err f="shop_name" />
         </div>
         <div className="field">
-          <label htmlFor="r-phone">Phone number</label>
+          <label htmlFor="r-phone">{t("Phone number")}</label>
           <input id="r-phone" className="input" required inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />
-          <span className="hint">The number they order from (WhatsApp and app sign-in). 10-digit Indian mobile, or with country code (+1…).</span>
+          <span className="hint">{t("The number they order from (WhatsApp and app sign-in). 10-digit Indian mobile, or with country code (+1…).")}</span>
           <Err f="phone" />
         </div>
         <div className="field">
-          <label htmlFor="r-contact">Owner / contact person{isNew ? "" : " (optional)"}</label>
-          <input id="r-contact" className="input" required={isNew} minLength={2} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Murugan anna" />
-          <span className="hint">The assistant greets them by this name.</span>
+          <label htmlFor="r-contact">{t("Owner / contact person")}{isNew ? "" : t(" (optional)")}</label>
+          <input id="r-contact" className="input" required={isNew} minLength={2} value={contact} onChange={(e) => setContact(e.target.value)} placeholder={t("Murugan anna")} />
+          <span className="hint">{t("The assistant greets them by this name.")}</span>
           <Err f="contact_name" />
         </div>
         <div className="field">
-          <label htmlFor="r-alt">Second phone (optional)</label>
-          <input id="r-alt" className="input" inputMode="tel" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} placeholder="Another mobile or landline" />
-          <span className="hint">For calls only. Orders come from the phone number above.</span>
+          <label htmlFor="r-alt">{t("Second phone (optional)")}</label>
+          <input id="r-alt" className="input" inputMode="tel" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} placeholder={t("Another mobile or landline")} />
+          <span className="hint">{t("For calls only. Orders come from the phone number above.")}</span>
           <Err f="alt_phone" />
         </div>
-        <h3 className="form-section span-2">Address</h3>
+        <h3 className="form-section span-2">{t("Address")}</h3>
         <div className="field span-2">
-          <label htmlFor="r-address">Shop address{isNew ? "" : " (optional)"}</label>
-          <input id="r-address" className="input" required={isNew} minLength={5} maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Door no., street, landmark" />
+          <label htmlFor="r-address">{t("Shop address")}{isNew ? "" : t(" (optional)")}</label>
+          <input id="r-address" className="input" required={isNew} minLength={5} maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t("Door no., street, landmark")} />
           <Err f="address_line" />
         </div>
         <div className="field">
-          <label htmlFor="r-city">City / town{isNew ? "" : " (optional)"}</label>
-          <input id="r-city" className="input" required={isNew} minLength={2} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Chennai" />
+          <label htmlFor="r-city">{t("City / town")}{isNew ? "" : t(" (optional)")}</label>
+          <input id="r-city" className="input" required={isNew} minLength={2} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder={t("Chennai")} />
           <Err f="city" />
         </div>
         <div className="field">
-          <label htmlFor="r-pin">PIN code{isNew ? "" : " (optional)"}</label>
-          <input id="r-pin" className="input" required={isNew} pattern="[1-9][0-9]{2} ?[0-9]{3}" title="6-digit PIN code" inputMode="numeric" maxLength={7} value={pincode} onChange={(e) => setPincode(e.target.value)} placeholder="600017" />
+          <label htmlFor="r-pin">{t("PIN code")}{isNew ? "" : t(" (optional)")}</label>
+          <input id="r-pin" className="input" required={isNew} pattern="[1-9][0-9]{2} ?[0-9]{3}" title={t("6-digit PIN code")} inputMode="numeric" maxLength={7} value={pincode} onChange={(e) => setPincode(e.target.value)} placeholder="600017" />
           <Err f="pincode" />
         </div>
         <div className="field span-2">
-          <label htmlFor="r-area">Area / route (optional)</label>
-          <input id="r-area" className="input" value={area} onChange={(e) => setArea(e.target.value)} placeholder="T Nagar" />
+          <label htmlFor="r-area">{t("Area / route (optional)")}</label>
+          <input id="r-area" className="input" value={area} onChange={(e) => setArea(e.target.value)} placeholder={t("T Nagar")} />
           <Err f="area" />
         </div>
-        <h3 className="form-section span-2">Tax details</h3>
+        <h3 className="form-section span-2">{t("Tax details")}</h3>
         <div className="field">
-          <label htmlFor="r-gstin">GSTIN{isNew ? "" : " (optional)"}</label>
-          <input id="r-gstin" className="input" required={isNew} maxLength={20} style={{ textTransform: "uppercase" }} value={gstin} onChange={(e) => setGstin(e.target.value)} placeholder="33ABCDE1234F1Z5" />
+          <label htmlFor="r-gstin">GSTIN{isNew ? "" : t(" (optional)")}</label>
+          <input id="r-gstin" className="input" required={isNew} maxLength={20} style={{ textTransform: "uppercase" }} value={gstin} onChange={(e) => setGstin(e.target.value)} placeholder={t("33ABCDE1234F1Z5")} />
           <Err f="gstin" />
         </div>
         <div className="field">
-          <label htmlFor="r-pan">PAN</label>
-          <input id="r-pan" className="input" maxLength={12} style={{ textTransform: "uppercase" }} value={pan} onChange={(e) => setPan(e.target.value)} placeholder="ABCDE1234F" />
-          <span className="hint">Leave empty to take it from the GSTIN.</span>
+          <label htmlFor="r-pan">{t("PAN")}</label>
+          <input id="r-pan" className="input" maxLength={12} style={{ textTransform: "uppercase" }} value={pan} onChange={(e) => setPan(e.target.value)} placeholder={t("ABCDE1234F")} />
+          <span className="hint">{t("Leave empty to take it from the GSTIN.")}</span>
           <Err f="pan" />
         </div>
-        <h3 className="form-section span-2">For your staff</h3>
+        <h3 className="form-section span-2">{t("For your staff")}</h3>
         <div className="field span-2">
-          <label htmlFor="r-notes">Notes (optional, staff only)</label>
-          <input id="r-notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Credit 7 days, delivery Tuesday" />
+          <label htmlFor="r-notes">{t("Notes (optional, staff only)")}</label>
+          <input id="r-notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Credit 7 days, delivery Tuesday")} />
           <Err f="notes" />
         </div>
       </div>
       {retailer && <AppAccess retailer={retailer} onChanged={onChanged} />}
-      {save.error && !anyFieldErr && <p className="error-text">{save.error instanceof ApiError ? save.error.message : "Could not save the shop."}</p>}
+      {save.error && !anyFieldErr && <p className="error-text">{save.error instanceof ApiError ? save.error.message : t("Could not save the shop.")}</p>}
       <div className="panel-actions">
         {onDisconnect && (
           <button
             type="button"
             className="btn danger push-left"
-            title="The shop stops getting your price list and cannot order. Nothing is deleted; connect it again any time."
+            title={t("The shop stops getting your price list and cannot order. Nothing is deleted; connect it again any time.")}
             onClick={() => {
-              if (window.confirm(`Disconnect ${retailer?.shop_name}? They cannot order until you connect them again.`)) onDisconnect();
+              if (window.confirm(t("Disconnect {shop_name}? They cannot order until you connect them again.", { shop_name: retailer?.shop_name }))) onDisconnect();
             }}
           >
-            Disconnect shop
-          </button>
+            {t("Disconnect shop")}</button>
         )}
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button className="btn primary" disabled={save.isPending}>
-          {save.isPending ? "Saving…" : retailer ? "Save" : "Add shop"}
+          {save.isPending ? t("Saving…") : retailer ? t("Save") : t("Add shop")}
         </button>
       </div>
     </form>
@@ -525,16 +513,16 @@ function UnknownSenders({ canEdit, onAdd, onNotice }: { canEdit: boolean; onAdd:
   const list = useQuery({ queryKey: ["unknown-senders"], queryFn: () => api<{ senders: UnknownSender[] }>("/v1/retailers/unknown-senders"), refetchInterval: 30_000 });
   const dismiss = useMutation({
     mutationFn: (u: UnknownSender) => api(`/v1/retailers/unknown-senders/${encodeURIComponent(u.phone)}`, { method: "DELETE" }),
-    onSuccess: (_r, u) => onNotice(`${fmtPhone(u.phone)} removed from the list.`),
+    onSuccess: (_r, u) => onNotice(t("{phone} removed from the list.", { phone: fmtPhone(u.phone) })),
     onSettled: () => qc.invalidateQueries({ queryKey: ["unknown-senders"] }),
   });
   const senders = list.data?.senders ?? [];
   if (!senders.length) return null;
   return (
-    <section className="card" style={{ marginBottom: 16 }} aria-label="Numbers that tried to order">
+    <section className="card" style={{ marginBottom: 16 }} aria-label={t("Numbers that tried to order")}>
       <div className="card-pad" style={{ paddingBottom: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>Tried to order ({senders.length})</h2>
-        <p className="cell-sub" style={{ margin: "4px 0 0" }}>These numbers messaged but are not connected, so they only got "this number is not connected".</p>
+        <h2 style={{ margin: 0, fontSize: 15 }}>{t("Tried to order ({length})", { length: senders.length })}</h2>
+        <p className="cell-sub" style={{ margin: "4px 0 0" }}>{t("These numbers messaged but are not connected, so they only got \"this number is not connected\".")}</p>
       </div>
       <div className="unknown-list">
         {senders.map((u) => (
@@ -547,21 +535,19 @@ function UnknownSenders({ canEdit, onAdd, onNotice }: { canEdit: boolean; onAdd:
               {u.last_text && <div className="said">"{u.last_text}"</div>}
               <div className="cell-sub">
                 {u.reason === "retailer_inactive" ? `Disconnected retailer ${u.shop_name ?? ""} · ` : ""}
-                {u.attempts} message{u.attempts === 1 ? "" : "s"} · last {fmtFull(u.last_at)}
+                {u.attempts} {" "}{t("message")}{u.attempts === 1 ? "" : "s"} {" "}{t("· last")}{" "}{fmtFull(u.last_at)}
               </div>
             </div>
             {canEdit && (
               <div className="row-actions">
                 {u.reason === "not_a_retailer" ? (
                   <button className="btn small primary" onClick={() => onAdd(u)}>
-                    Add as retailer
-                  </button>
+                    {t("Add as retailer")}</button>
                 ) : (
-                  <span className="cell-sub">Connect it from the Disconnected list below</span>
+                  <span className="cell-sub">{t("Connect it from the Disconnected list below")}</span>
                 )}
                 <button className="btn small" disabled={dismiss.isPending} onClick={() => dismiss.mutate(u)}>
-                  Dismiss
-                </button>
+                  {t("Dismiss")}</button>
               </div>
             )}
           </div>

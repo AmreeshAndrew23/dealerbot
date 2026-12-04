@@ -5,11 +5,12 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError, type Dealer, type Me } from "../api";
 import { Icon, go, initials, plain, shortWhen, useInstall } from "../ui";
 import { RecentOrders } from "./Orders";
+import { t } from "@fmcg/i18n";
 
 const preview = (d: Dealer) => {
   const last = d.last_message;
-  if (!last) return "No messages yet";
-  return `${last.from === "me" ? "You: " : last.from === "staff" ? "Staff: " : ""}${plain(last.text)}`;
+  if (!last) return t("No messages yet");
+  return `${last.from === "me" ? t("You: ") : last.from === "staff" ? t("Staff: ") : ""}${plain(last.text)}`;
 };
 
 export function DealerSidebar({ me, current }: { me: Me; current?: string }) {
@@ -18,18 +19,16 @@ export function DealerSidebar({ me, current }: { me: Me; current?: string }) {
   return (
     <>
       <div className="side-head">
-        <h2>My dealers</h2>
+        <h2>{t("My dealers")}</h2>
         <button className="btn small" onClick={() => go("/add")}>
-          <Icon name="plus" size={16} /> Add
-        </button>
+          <Icon name="plus" size={16} /> {" "}{t("Add")}</button>
       </div>
       {me.dealers.length > 5 && (
         <div className="search side-search">
           <Icon name="search" size={16} />
           <label htmlFor="dq" className="sr-only">
-            Find a dealer
-          </label>
-          <input id="dq" className="input" type="search" placeholder="Find a dealer" value={q} onChange={(e) => setQ(e.target.value)} />
+            {t("Find a dealer")}</label>
+          <input id="dq" className="input" type="search" placeholder={t("Find a dealer")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       )}
       <ul className="side-list">
@@ -54,8 +53,8 @@ export function DealerSidebar({ me, current }: { me: Me; current?: string }) {
                 </span>
                 {(d.waiting_orders > 0 || d.with_staff) && (
                   <span className="dealer-tags">
-                    {d.waiting_orders > 0 && <span className="badge wait">{d.waiting_orders} waiting</span>}
-                    {d.with_staff && <span className="badge neutral">Staff replying</span>}
+                    {d.waiting_orders > 0 && <span className="badge wait">{t("{waiting_orders} waiting", { waiting_orders: d.waiting_orders })}</span>}
+                    {d.with_staff && <span className="badge neutral">{t("Staff replying")}</span>}
                   </span>
                 )}
               </span>
@@ -74,20 +73,19 @@ export function Overview({ me }: { me: Me }) {
   return (
     <div className="scroll page">
       <div className="hello">
-        <h1>Vanakkam, {me.dealers[0]!.shop_name}</h1>
+        <h1>{t("Vanakkam, {shop_name}", { shop_name: me.dealers[0]!.shop_name })}</h1>
         <p className="muted">
-          {me.dealers.length} dealer{me.dealers.length === 1 ? "" : "s"} on this phone
-        </p>
+          {me.dealers.length} {" "}{t("dealer")}{me.dealers.length === 1 ? "" : "s"} {" "}{t("on this phone")}</p>
       </div>
 
       <div className="stats two">
         <button className={`stat clickable${waiting ? " hot" : ""}`} onClick={() => go("/orders")}>
           <span className="stat-n">{waiting}</span>
-          <span className="stat-l">order{waiting === 1 ? "" : "s"} waiting for the dealer</span>
+          <span className="stat-l">{t("order")}{waiting === 1 ? "" : "s"} {" "}{t("waiting for the dealer")}</span>
         </button>
         <button className="stat clickable" disabled={!unread} onClick={() => go(`/d/${me.dealers.find((d) => d.unread)?.id}/chat`)}>
           <span className="stat-n">{unread}</span>
-          <span className="stat-l">unread message{unread === 1 ? "" : "s"}</span>
+          <span className="stat-l">{t("unread message")}{unread === 1 ? "" : "s"}</span>
         </button>
       </div>
 
@@ -95,15 +93,14 @@ export function Overview({ me }: { me: Me }) {
         <div className="install">
           <Icon name="store" />
           <span>
-            <strong>Install the app</strong> <span className="muted">· opens full screen in one tap</span>
+            <strong>{t("Install the app")}</strong> <span className="muted">{t("· opens full screen in one tap")}</span>
           </span>
           <button className="btn small primary" onClick={() => void install()}>
-            Install
-          </button>
+            {t("Install")}</button>
         </div>
       )}
 
-      <h2 className="section-title">Your dealers</h2>
+      <h2 className="section-title">{t("Your dealers")}</h2>
       <ul className="dealer-cards">
         {me.dealers.map((d) => (
           <li key={d.id} className="dealer-card">
@@ -116,7 +113,7 @@ export function Overview({ me }: { me: Me }) {
                   <strong className="dealer-name">{d.name}</strong>
                   {d.unread > 0 && <span className="unread">{d.unread}</span>}
                 </span>
-                <span className="muted">As {d.shop_name}</span>
+                <span className="muted">{t("As {shop_name}", { shop_name: d.shop_name })}</span>
               </span>
             </button>
             <p className="preview card-preview">
@@ -125,29 +122,25 @@ export function Overview({ me }: { me: Me }) {
                   <span className="when">{shortWhen(d.last_message.at)}</span> {preview(d)}
                 </>
               ) : (
-                "No messages yet. Open the price list to place your first order."
+                t("No messages yet. Open the price list to place your first order.")
               )}
             </p>
             {(d.waiting_orders > 0 || d.with_staff) && (
               <span className="dealer-tags">
                 {d.waiting_orders > 0 && (
                   <span className="badge wait">
-                    {d.waiting_orders} order{d.waiting_orders === 1 ? "" : "s"} waiting
-                  </span>
+                    {d.waiting_orders} {" "}{t("order")}{d.waiting_orders === 1 ? "" : "s"} {" "}{t("waiting")}</span>
                 )}
-                {d.with_staff && <span className="badge neutral">Staff are replying</span>}
+                {d.with_staff && <span className="badge neutral">{t("Staff are replying")}</span>}
               </span>
             )}
             <div className="card-actions">
               <button onClick={() => go(`/d/${d.id}/chat`)}>
-                <Icon name="chat" size={18} /> Chat
-              </button>
+                <Icon name="chat" size={18} /> {" "}{t("Chat")}</button>
               <button onClick={() => go(`/d/${d.id}/prices`)}>
-                <Icon name="list" size={18} /> Prices
-              </button>
+                <Icon name="list" size={18} /> {" "}{t("Prices")}</button>
               <button onClick={() => go(`/d/${d.id}/orders`)}>
-                <Icon name="orders" size={18} /> Orders
-              </button>
+                <Icon name="orders" size={18} /> {" "}{t("Orders")}</button>
             </div>
           </li>
         ))}
@@ -155,17 +148,17 @@ export function Overview({ me }: { me: Me }) {
           <button className="dealer-add" onClick={() => go("/add")}>
             <Icon name="plus" size={20} />
             <span>
-              <strong>Add another dealer</strong>
-              <span className="muted">Ask them for an access code for this phone number.</span>
+              <strong>{t("Add another dealer")}</strong>
+              <span className="muted">{t("Ask them for an access code for this phone number.")}</span>
             </span>
           </button>
         </li>
       </ul>
 
       <div className="section-row">
-        <h2 className="section-title">Recent orders</h2>
+        <h2 className="section-title">{t("Recent orders")}</h2>
         <button className="link" onClick={() => go("/orders")}>
-          All orders <Icon name="chevron" size={16} />
+          {t("All orders")}{" "}<Icon name="chevron" size={16} />
         </button>
       </div>
       <RecentOrders />
@@ -190,25 +183,25 @@ export function AddDealer() {
   return (
     <div className="scroll page">
       <div className="page-head">
-        <h1>Add a dealer</h1>
+        <h1>{t("Add a dealer")}</h1>
       </div>
       <form className="panel narrow" onSubmit={submit}>
-        <p>Enter the access code your other distributor sent you. It must be for the same phone number you signed in with.</p>
+        <p>{t("Enter the access code your other distributor sent you. It must be for the same phone number you signed in with.")}</p>
         <div className="field">
-          <label htmlFor="code">Access code</label>
-          <input id="code" className="input code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} placeholder="6 digits" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
+          <label htmlFor="code">{t("Access code")}</label>
+          <input id="code" className="input code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} placeholder={t("6 digits")} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
         </div>
         {add.error && (
           <p className="error-text" role="alert">
             {add.error instanceof ApiError
               ? add.error.status === 401
-                ? "That code is not correct, or the dealer has not added this phone number. Ask them to check."
+                ? t("That code is not correct, or the dealer has not added this phone number. Ask them to check.")
                 : add.error.message
-              : "Could not reach the server. Check your internet and try again."}
+              : t("Could not reach the server. Check your internet and try again.")}
           </p>
         )}
         <button className="btn primary wide" disabled={add.isPending || code.length < 4}>
-          {add.isPending ? "Adding…" : "Add dealer"}
+          {add.isPending ? t("Adding…") : t("Add dealer")}
         </button>
       </form>
     </div>

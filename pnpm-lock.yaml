@@ -26,6 +26,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@fmcg/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@fontsource/barlow':
         specifier: 5.1.1
         version: 5.1.1
@@ -102,6 +105,9 @@ importers:
 
   apps/shop:
     dependencies:
+      '@fmcg/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@fontsource/barlow':
         specifier: 5.1.1
         version: 5.1.1
@@ -170,6 +176,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fmcg/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@fontsource/barlow':
         specifier: 5.1.1
         version: 5.1.1
@@ -273,6 +282,28 @@ importers:
       pg:
         specifier: 8.13.1
         version: 8.13.1
+
+  packages/i18n:
+    dependencies:
+      '@fontsource/noto-sans-devanagari':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/noto-sans-malayalam':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/noto-sans-tamil':
+        specifier: 5.1.1
+        version: 5.1.1
+      '@fontsource/noto-sans-telugu':
+        specifier: 5.1.1
+        version: 5.1.1
+    devDependencies:
+      '@types/react':
+        specifier: 18.3.17
+        version: 18.3.17
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
 
   packages/orders:
     dependencies:
@@ -704,6 +735,18 @@ packages:
 
   '@fontsource/ibm-plex-mono@5.1.1':
     resolution: {integrity: sha512-1aayqPe/ZkD3MlvqpmOHecfA3f2B8g+fAEkgvcCd3lkPP0pS1T0xG5Zmn2EsJQqr1JURtugPUH+5NqvKyfFZMQ==}
+
+  '@fontsource/noto-sans-devanagari@5.1.1':
+    resolution: {integrity: sha512-cFybtjR8RNOYIkTRwsNJGuvyrmDyWE30E9dCnLF8X5Bu58WneLU6WZ/MwW5ILG6c3+g4ypnFa+UOXqPtk+qIDg==}
+
+  '@fontsource/noto-sans-malayalam@5.1.1':
+    resolution: {integrity: sha512-8ybIfP4seD1SRz1kOqqdGi/wvxDoT083pzg21ZcxVUP/bvtV9t68gojFlbG9VGR//dAJyU9sG2Mn404+dp/7iQ==}
+
+  '@fontsource/noto-sans-tamil@5.1.1':
+    resolution: {integrity: sha512-PDQsMSIUMISW7QD/4aSHuB/t4jMCNo5OqiEIiNQGPbcglciQ7+KV7QpAPAYEza5PZyxOowZ/m1fgkdkmRTlyfw==}
+
+  '@fontsource/noto-sans-telugu@5.1.1':
+    resolution: {integrity: sha512-o2mkOR7eBmW+G7qjl1a1LCNEwTmvJioxcNm+iJnAmd+tR1TqXfwUyXtpnExNbjysH8tBBa6BIa1eKACRzLYPOQ==}
 
   '@hapi/boom@9.1.4':
     resolution: {integrity: sha512-Ls1oH8jaN1vNsqcaHVYJrKmgMcKsC1wcp8bujvXrHaAqD2iDYq3HoOwsxwo09Cuda5R5nC0o0IxlrlTuvPuzSw==}
@@ -2308,6 +2351,14 @@ snapshots:
   '@fontsource/barlow@5.1.1': {}
 
   '@fontsource/ibm-plex-mono@5.1.1': {}
+
+  '@fontsource/noto-sans-devanagari@5.1.1': {}
+
+  '@fontsource/noto-sans-malayalam@5.1.1': {}
+
+  '@fontsource/noto-sans-tamil@5.1.1': {}
+
+  '@fontsource/noto-sans-telugu@5.1.1': {}
 
   '@hapi/boom@9.1.4':
     dependencies:

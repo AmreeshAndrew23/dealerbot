@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  // One React for the app and the shared language package (packages/i18n).
+  resolve: { dedupe: ["react", "react-dom"] },
   server: {
     port: 5180,
     strictPort: true,

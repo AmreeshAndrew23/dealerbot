@@ -8,6 +8,7 @@ import QRCode from "qrcode";
 import { api, ApiError, dashboardOrigin, errorText, type Admin, type DealerDetail, type DealerRow, type Invite, type MeResp } from "./api";
 import { AddDealerForm, BusinessDetails, Leads, useLeads, type Lead } from "./DealerDetails";
 import { ThemeSwitch } from "./theme";
+import { t, LanguageSelect, tk, locale } from "@fmcg/i18n";
 
 // ---------- small helpers ----------
 function useHash(): string[] {
@@ -21,13 +22,13 @@ function useHash(): string[] {
   return parts;
 }
 const go = (path: string) => (location.hash = "#" + path);
-const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const date = (s: string | null) => (s ? new Date(s).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : "—");
 const dateTime = (s: string | null) =>
-  s ? new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Never";
-const ROLE = { OWNER: "Owner", OPERATOR: "Operator", VIEWER: "Viewer" } as const;
+  s ? new Date(s).toLocaleString(locale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : t("Never");
+const ROLE = { OWNER: tk("Owner"), OPERATOR: tk("Operator"), VIEWER: tk("Viewer") } as const;
 
 function StatusBadge({ status }: { status: DealerRow["status"] }) {
-  return <span className={`badge ${status === "active" ? "ok" : "bad"}`}>{status === "active" ? "Active" : "Suspended"}</span>;
+  return <span className={`badge ${status === "active" ? "ok" : "bad"}`}>{status === "active" ? t("Active") : t("Suspended")}</span>;
 }
 
 // ---------- app ----------
@@ -37,15 +38,14 @@ export function App() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<MeResp>("/me"), retry: false, refetchOnWindowFocus: false, staleTime: Infinity });
   const setMe = (d: MeResp) => qc.setQueryData<MeResp>(["me"], d);
   const signedOut = me.error instanceof ApiError && me.error.status === 401;
-  if (me.isPending && me.errorUpdateCount === 0) return <div className="splash">Loading…</div>;
+  if (me.isPending && me.errorUpdateCount === 0) return <div className="splash">{t("Loading…")}</div>;
   if (!me.data || signedOut) {
     if (me.error && !signedOut) {
       return (
         <div className="splash">
-          <p>Could not reach the server.</p>
+          <p>{t("Could not reach the server.")}</p>
           <button className="btn primary" onClick={() => me.refetch()}>
-            Try again
-          </button>
+            {t("Try again")}</button>
         </div>
       );
     }
@@ -93,28 +93,27 @@ function SecondStep({ me, onDone }: { me: MeResp; onDone: (d: MeResp) => void })
   return (
     <div className="login">
       <form className="card" onSubmit={submit}>
-        <h1>{enrol ? "Set up two-step sign-in" : "Enter your code"}</h1>
+        <h1>{enrol ? t("Set up two-step sign-in") : t("Enter your code")}</h1>
         {enrol ? (
           <>
             <p className="muted">
-              App admin needs a code from an authenticator app as well as your password. Install <strong>Google Authenticator</strong> or{" "}
-              <strong>Microsoft Authenticator</strong> on your phone, tap <strong>+</strong>, and scan this code.
-            </p>
+              {t("App admin needs a code from an authenticator app as well as your password. Install")}{" "}<strong>{t("Google Authenticator")}</strong> {" "}{t("or")}{" "}
+              <strong>{t("Microsoft Authenticator")}</strong> {" "}{t("on your phone, tap")}{" "}<strong>+</strong>{t(", and scan this code.")}</p>
             {setup.error && <p className="error-text">{errorText(setup.error)}</p>}
-            <div className="qr">{qr ? <img src={qr} width={200} height={200} alt="QR code for your authenticator app" /> : <span className="muted">Loading…</span>}</div>
+            <div className="qr">{qr ? <img src={qr} width={200} height={200} alt={t("QR code for your authenticator app")} /> : <span className="muted">{t("Loading…")}</span>}</div>
             {setup.data && (
               <details className="manual">
-                <summary>Can't scan? Type this key instead</summary>
+                <summary>{t("Can't scan? Type this key instead")}</summary>
                 <code className="mono">{setup.data.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
               </details>
             )}
-            <p className="muted">Then type the 6-digit code it shows to finish.</p>
+            <p className="muted">{t("Then type the 6-digit code it shows to finish.")}</p>
           </>
         ) : (
-          <p className="muted">Open your authenticator app and type the 6-digit code for OrderLion admin ({me.admin.email}).</p>
+          <p className="muted">{t("Open your authenticator app and type the 6-digit code for OrderLion admin ({email}).", { email: me.admin.email })}</p>
         )}
         <div className="field">
-          <label htmlFor="code">6-digit code</label>
+          <label htmlFor="code">{t("6-digit code")}</label>
           <input
             id="code"
             className="input code-input"
@@ -134,13 +133,12 @@ function SecondStep({ me, onDone }: { me: MeResp; onDone: (d: MeResp) => void })
           </p>
         )}
         <button className="btn primary wide" disabled={verify.isPending || code.length !== 6}>
-          {verify.isPending ? "Checking…" : enrol ? "Turn on and sign in" : "Sign in"}
+          {verify.isPending ? t("Checking…") : enrol ? t("Turn on and sign in") : t("Sign in")}
         </button>
         <p className="muted small" style={{ marginTop: 14 }}>
-          Lost your phone? Another admin can reset it from the terminal: <code>pnpm admin:create --email … --reset-2fa</code>.{" "}
+          {t("Lost your phone? Another admin can reset it from the terminal:")}{" "}<code>pnpm admin:create --email … --reset-2fa</code>.{" "}
           <button type="button" className="linkish" onClick={startAgain}>
-            Start again
-          </button>
+            {t("Start again")}</button>
         </p>
       </form>
     </div>
@@ -158,14 +156,14 @@ function Login({ onDone }: { onDone: (d: MeResp) => void }) {
   return (
     <div className="login">
       <form className="card" onSubmit={submit}>
-        <h1>App admin</h1>
-        <p className="muted">For the team that runs this app. Dealers and their staff sign in on the staff dashboard instead.</p>
+        <h1>{t("App admin")}</h1>
+        <p className="muted">{t("For the team that runs this app. Dealers and their staff sign in on the staff dashboard instead.")}</p>
         <div className="field">
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">{t("Email")}</label>
           <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="pw">Password</label>
+          <label htmlFor="pw">{t("Password")}</label>
           <input id="pw" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {login.error && (
@@ -174,7 +172,7 @@ function Login({ onDone }: { onDone: (d: MeResp) => void }) {
           </p>
         )}
         <button className="btn primary wide" disabled={login.isPending}>
-          {login.isPending ? "Signing in…" : "Sign in"}
+          {login.isPending ? t("Signing in…") : t("Sign in")}
         </button>
       </form>
     </div>
@@ -210,22 +208,21 @@ function Shell({ admin }: { admin: Admin }) {
       <header className="topbar">
         <button className="brand" onClick={() => go("/")}>
           <span className="admin-mark" aria-hidden="true"><img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" /></span>
-          <span className="brand-text">OrderLion admin</span>
+          <span className="brand-text">{t("OrderLion admin")}</span>
         </button>
         <nav className="admin-nav">
           <button aria-current={section !== "leads" ? "page" : undefined} onClick={() => go("/")}>
-            Dealers
-          </button>
+            {t("Dealers")}</button>
           <button aria-current={section === "leads" ? "page" : undefined} onClick={() => go("/leads")}>
-            Sign-ups {newLeads > 0 && <span className="nav-count">{newLeads}</span>}
+            {t("Sign-ups")}{" "}{newLeads > 0 && <span className="nav-count">{newLeads}</span>}
           </button>
         </nav>
         <span className="grow" />
         <ThemeSwitch />
+        <LanguageSelect className="lang-select" id="admin-language" />
         <span className="who">{admin.display_name}</span>
         <button className="btn ghost-light small" onClick={() => logout.mutate()} disabled={logout.isPending}>
-          Sign out
-        </button>
+          {t("Sign out")}</button>
       </header>
       <div className="split">
         <section className="list-pane">
@@ -238,7 +235,7 @@ function Shell({ admin }: { admin: Admin }) {
             <DealerPanel key={id} id={id} />
           ) : section === "leads" ? (
             <Leads
-              title={<PaneTitle title="Website sign-ups" />}
+              title={<PaneTitle title={t("Website sign-ups")} />}
               onAddDealer={(l) => {
                 setLeadFor(l);
                 go("/new");
@@ -258,24 +255,24 @@ function Shell({ admin }: { admin: Admin }) {
 const daysSince = (iso: string | null) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86_400_000) : null);
 const ago = (iso: string | null) => {
   const d = daysSince(iso);
-  return d === null ? "never" : d === 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+  return d === null ? "never" : d === 0 ? "today" : d === 1 ? "yesterday" : t("{d} days ago", { d: d });
 };
 /** A dealer with no order for this many days needs a look. */
 const QUIET = 7;
 
 /** The right pane when no dealer is open: totals across dealers and the ones that need a look. */
 function Overview({ rows }: { rows?: DealerRow[] }) {
-  if (!rows) return <p className="note">Loading…</p>;
+  if (!rows) return <p className="note">{t("Loading…")}</p>;
   const active = rows.filter((r) => r.status === "active");
   const shops = active.reduce((n, r) => n + r.app_shops, 0);
   const week = active.reduce((n, r) => n + r.orders_week, 0);
   const invited = rows.filter((r) => !r.owners.length && r.pending_owner).length;
   const reasons = [
-    ...rows.filter((r) => !r.owners.length).map((r) => ({ r, why: r.pending_owner ? `Owner invited (${r.pending_owner}), not joined yet` : "No owner: send an invite" })),
+    ...rows.filter((r) => !r.owners.length).map((r) => ({ r, why: r.pending_owner ? t("Owner invited ({pending_owner}), not joined yet", { pending_owner: r.pending_owner }) : t("No owner: send an invite") })),
     ...active
       .filter((r) => r.owners.length && (daysSince(r.last_order_at) ?? Infinity) >= QUIET)
-      .map((r) => ({ r, why: r.last_order_at ? `No order for ${daysSince(r.last_order_at)} days` : "No orders yet" })),
-    ...active.filter((r) => r.details_missing).map((r) => ({ r, why: "Business details missing (GSTIN, PAN, address…)" })),
+      .map((r) => ({ r, why: r.last_order_at ? t("No order for {last_order_at} days", { last_order_at: daysSince(r.last_order_at) }) : t("No orders yet") })),
+    ...active.filter((r) => r.details_missing).map((r) => ({ r, why: t("Business details missing (GSTIN, PAN, address…)") })),
   ];
   // One entry per dealer, with all its reasons.
   const needs: Array<{ r: DealerRow; why: string }> = [];
@@ -286,28 +283,28 @@ function Overview({ rows }: { rows?: DealerRow[] }) {
   }
   return (
     <div className="panel-body">
-      <PaneTitle title="All dealers" />
+      <PaneTitle title={t("All dealers")} />
       <div className="stats">
         <div className="stat">
-          <span>Active dealers</span>
+          <span>{t("Active dealers")}</span>
           <strong>{active.length}</strong>
         </div>
         <div className="stat">
-          <span>Shops on the app</span>
+          <span>{t("Shops on the app")}</span>
           <strong>{shops}</strong>
         </div>
         <div className="stat">
-          <span>Orders, last 7 days</span>
+          <span>{t("Orders, last 7 days")}</span>
           <strong>{week}</strong>
         </div>
         <div className={`stat${invited ? " warn" : ""}`}>
-          <span>Owner invites open</span>
+          <span>{t("Owner invites open")}</span>
           <strong>{invited}</strong>
         </div>
       </div>
-      <h3 className="section-h">Needs a look</h3>
+      <h3 className="section-h">{t("Needs a look")}</h3>
       {needs.length === 0 ? (
-        <p className="muted">Every dealer has an owner, full business details and an order in the last {QUIET} days.</p>
+        <p className="muted">{t("Every dealer has an owner, full business details and an order in the last {QUIET} days.", { QUIET: QUIET })}</p>
       ) : (
         <ul className="needs">
           {needs.map(({ r, why }) => (
@@ -326,10 +323,10 @@ function Overview({ rows }: { rows?: DealerRow[] }) {
 
 // ---------- dealer list ----------
 const SHOW = {
-  all: { label: "All", test: (_r: DealerRow) => true },
-  active: { label: "Active", test: (r: DealerRow) => r.status === "active" },
-  suspended: { label: "Suspended", test: (r: DealerRow) => r.status === "suspended" },
-  invite: { label: "Invite pending", test: (r: DealerRow) => !r.owners.length && !!r.pending_owner },
+  all: { label: tk("All"), test: (_r: DealerRow) => true },
+  active: { label: tk("Active"), test: (r: DealerRow) => r.status === "active" },
+  suspended: { label: tk("Suspended"), test: (r: DealerRow) => r.status === "suspended" },
+  invite: { label: tk("Invite pending"), test: (r: DealerRow) => !r.owners.length && !!r.pending_owner },
 };
 type Show = keyof typeof SHOW;
 
@@ -345,37 +342,36 @@ function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loa
     <>
       <div className="pane-head">
         <div>
-          <h1>Dealers</h1>
+          <h1>{t("Dealers")}</h1>
           <p className="muted">
             {rows ? `${rows.length} dealer${rows.length === 1 ? "" : "s"}${suspended ? ` · ${suspended} suspended` : ""}` : " "}
           </p>
         </div>
         <button className="btn primary" onClick={() => go("/new")}>
-          + Add dealer
-        </button>
+          {t("+ Add dealer")}</button>
       </div>
       <div className="toolbar">
-        <input className="input" type="search" placeholder="Search name or owner email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search dealers" />
+        <input className="input" type="search" placeholder={t("Search name or owner email")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("Search dealers")} />
       </div>
-      <div className="chips" role="group" aria-label="Show">
+      <div className="chips" role="group" aria-label={t("Show")}>
         {(Object.keys(SHOW) as Show[]).map((k) => (
           <button key={k} className="chip" aria-pressed={show === k} onClick={() => setShow(k)}>
-            {SHOW[k].label} <span className="chip-n">{(rows ?? []).filter(SHOW[k].test).length}</span>
+            {t(SHOW[k].label)} <span className="chip-n">{(rows ?? []).filter(SHOW[k].test).length}</span>
           </button>
         ))}
       </div>
-      {loading && <p className="note">Loading…</p>}
+      {loading && <p className="note">{t("Loading…")}</p>}
       {!!error && !(error instanceof ApiError && error.status === 401) && <p className="error-text">{errorText(error)}</p>}
-      {rows && !shown.length && <p className="note">{rows.length ? "No dealer matches." : "No dealers yet. Add the first one."}</p>}
+      {rows && !shown.length && <p className="note">{rows.length ? t("No dealer matches.") : t("No dealers yet. Add the first one.")}</p>}
       {!!shown.length && (
         <table className="table">
           <thead>
             <tr>
-              <th>Dealer</th>
-              <th>Owner</th>
-              <th className="num">Shops</th>
-              <th>Last order</th>
-              <th>Status</th>
+              <th>{t("Dealer")}</th>
+              <th>{t("Owner")}</th>
+              <th className="num">{t("Shops")}</th>
+              <th>{t("Last order")}</th>
+              <th>{t("Status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -390,19 +386,18 @@ function DealerList({ rows, loading, error, current }: { rows?: DealerRow[]; loa
                 <td>
                   <strong>{r.name}</strong>
                   <div className="muted small">
-                    {r.city ? `${r.city} · ` : ""}Added {date(r.created_at)} · {r.staff} staff
-                  </div>
+                    {r.city ? `${r.city} · ` : ""}{t("Added")}{" "}{date(r.created_at)} · {r.staff} {" "}{t("staff")}</div>
                 </td>
                 <td data-label="Owner">
-                  {r.owners.length ? r.owners.join(", ") : r.pending_owner ? <span className="warn-text">Invited: {r.pending_owner}</span> : <span className="bad-text">No owner</span>}
+                  {r.owners.length ? r.owners.join(", ") : r.pending_owner ? <span className="warn-text">{t("Invited: {pending_owner}", { pending_owner: r.pending_owner })}</span> : <span className="bad-text">{t("No owner")}</span>}
                 </td>
                 <td className="num" data-label="Shops">
                   {r.retailers}
-                  <div className="muted small">{r.app_shops} on app</div>
+                  <div className="muted small">{t("{app_shops} on app", { app_shops: r.app_shops })}</div>
                 </td>
                 <td data-label="Last order">
                   <span className={r.status === "active" && (daysSince(r.last_order_at) ?? Infinity) >= QUIET ? "warn-text" : ""}>{ago(r.last_order_at)}</span>
-                  <div className="muted small">{r.orders_week} in 7 days</div>
+                  <div className="muted small">{t("{orders_week} in 7 days", { orders_week: r.orders_week })}</div>
                 </td>
                 <td>
                   <StatusBadge status={r.status} />
@@ -427,8 +422,7 @@ function AddDealer({ lead }: { lead?: Lead }) {
         <InviteLink invite={added.invite} dealerName={added.dealer.name} />
         <div className="actions">
           <button className="btn primary" onClick={() => go(`/d/${added.dealer.id}`)}>
-            Open dealer
-          </button>
+            {t("Open dealer")}</button>
           <button
             className="btn"
             onClick={() => {
@@ -436,19 +430,18 @@ function AddDealer({ lead }: { lead?: Lead }) {
               setRound(round + 1);
             }}
           >
-            Add another
-          </button>
+            {t("Add another")}</button>
         </div>
       </div>
     );
   }
-  return <AddDealerForm key={round} lead={round === 0 ? lead : undefined} title={<PaneTitle title="Add a dealer" />} onAdded={setAdded} onCancel={() => go(lead ? "/leads" : "/")} />;
+  return <AddDealerForm key={round} lead={round === 0 ? lead : undefined} title={<PaneTitle title={t("Add a dealer")} />} onAdded={setAdded} onCancel={() => go(lead ? "/leads" : "/")} />;
 }
 
 function PaneTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="pane-title">
-      <button className="btn ghost back" aria-label="Back to dealers" onClick={() => go("/")}>
+      <button className="btn ghost back" aria-label={t("Back to dealers")} onClick={() => go("/")}>
         ←
       </button>
       <h2>{title}</h2>
@@ -461,7 +454,7 @@ function PaneTitle({ title, children }: { title: string; children?: ReactNode })
 function InviteLink({ invite, dealerName }: { invite: Invite; dealerName: string }) {
   const link = dashboardOrigin + invite.accept_path;
   const [copied, setCopied] = useState(false);
-  const message = `You're invited to run ${dealerName} on the order assistant. Open this link to set your password (works once, until ${date(invite.expires_at)}):\n${link}`;
+  const message = t("You're invited to run {dealerName} on the order assistant. Open this link to set your password (works once, until {expires_at}):\n{link}", { dealerName: dealerName, expires_at: date(invite.expires_at), link: link });
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -474,18 +467,17 @@ function InviteLink({ invite, dealerName }: { invite: Invite; dealerName: string
   return (
     <div className="invite-box">
       <p>
-        Send this link to <strong>{invite.email}</strong>. It works once and expires on <strong>{date(invite.expires_at)}</strong>.
+        {t("Send this link to")}{" "}<strong>{invite.email}</strong>{t(". It works once and expires on")}{" "}<strong>{date(invite.expires_at)}</strong>.
       </p>
-      <input className="input mono" readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
+      <input className="input mono" readOnly value={link} onFocus={(e) => e.target.select()} aria-label={t("Invite link")} />
       <div className="actions">
         <button className="btn primary" type="button" onClick={() => copy(link)}>
-          {copied ? "Copied" : "Copy link"}
+          {copied ? t("Copied") : t("Copy link")}
         </button>
         <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
-          Send on WhatsApp
-        </a>
+          {t("Send on WhatsApp")}</a>
       </div>
-      <p className="warn-text small">Copy it now: for safety it can't be shown again. If it's lost, make a new link below.</p>
+      <p className="warn-text small">{t("Copy it now: for safety it can't be shown again. If it's lost, make a new link below.")}</p>
     </div>
   );
 }
@@ -499,7 +491,7 @@ function DealerPanel({ id }: { id: string }) {
     else void qc.invalidateQueries({ queryKey: ["dealer", id] });
     void qc.invalidateQueries({ queryKey: ["dealers"] });
   };
-  if (d.isPending) return <p className="note">Loading…</p>;
+  if (d.isPending) return <p className="note">{t("Loading…")}</p>;
   if (d.error) return <p className="error-text">{errorText(d.error)}</p>;
   const x = d.data;
   return (
@@ -509,19 +501,19 @@ function DealerPanel({ id }: { id: string }) {
       </PaneTitle>
       <div className="stats">
         <div className="stat">
-          <span>Shops</span>
+          <span>{t("Shops")}</span>
           <strong>{x.retailers}</strong>
         </div>
         <div className="stat">
-          <span>Products</span>
+          <span>{t("Products")}</span>
           <strong>{x.products}</strong>
         </div>
         <div className="stat">
-          <span>Orders</span>
+          <span>{t("Orders")}</span>
           <strong>{x.orders}</strong>
         </div>
         <div className="stat">
-          <span>Last order</span>
+          <span>{t("Last order")}</span>
           <strong className="small-strong">{ago(x.last_order_at)}</strong>
         </div>
       </div>
@@ -538,26 +530,26 @@ function DealerPanel({ id }: { id: string }) {
 function WeeklyOrders({ weeks, appShops, added }: { weeks: DealerDetail["weekly_orders"]; appShops: number; added: string }) {
   const max = Math.max(1, ...weeks.map((w) => w.orders));
   const total = weeks.reduce((n, w) => n + w.orders, 0);
-  const label = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const label = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(locale(), { day: "numeric", month: "short" });
   return (
     <section className="block">
       <div className="block-head">
-        <h3>Orders per week</h3>
+        <h3>{t("Orders per week")}</h3>
         <span className="muted small">
-          {total} in 8 weeks · {appShops} shop{appShops === 1 ? "" : "s"} on the app · added {date(added)}
+          {total} {" "}{t("in 8 weeks ·")}{" "}{appShops} {" "}{t("shop")}{appShops === 1 ? "" : "s"} {" "}{t("on the app · added")}{" "}{date(added)}
         </span>
       </div>
       {total === 0 ? (
-        <p className="chart-empty">No orders in the last 8 weeks.{appShops === 0 ? " No shop has the app yet: the dealer needs to send app codes." : ""}</p>
+        <p className="chart-empty">{t("No orders in the last 8 weeks.")}{appShops === 0 ? t(" No shop has the app yet: the dealer needs to send app codes.") : ""}</p>
       ) : (
-        <div className="bars" role="img" aria-label={`Orders per week, last 8 weeks: ${weeks.map((w) => w.orders).join(", ")}`}>
+        <div className="bars" role="img" aria-label={t("Orders per week, last 8 weeks: {x}", { x: weeks.map((w) => w.orders).join(", ") })}>
           {weeks.map((w, i) => (
             <div key={w.week} className={`bar${i === weeks.length - 1 ? " now" : ""}`} title={`Week of ${label(w.week)}: ${w.orders} order${w.orders === 1 ? "" : "s"}`}>
               <span className="bar-n">{w.orders || ""}</span>
               <span className="bar-track">
                 <span className="bar-fill" style={{ height: `${(w.orders / max) * 100}%` }} />
               </span>
-              <span className="bar-x">{i === weeks.length - 1 ? "This week" : label(w.week)}</span>
+              <span className="bar-x">{i === weeks.length - 1 ? t("This week") : label(w.week)}</span>
             </div>
           ))}
         </div>
@@ -572,7 +564,7 @@ function Rename({ dealer, onDone }: { dealer: DealerDetail; onDone: (d: DealerDe
   const save = useMutation({ mutationFn: () => api<DealerDetail>(`/dealers/${dealer.id}`, { method: "PATCH", body: { name } }), onSuccess: onDone });
   return (
     <section className="block">
-      <h3>Name</h3>
+      <h3>{t("Name")}</h3>
       <form
         className="row"
         onSubmit={(e) => {
@@ -580,9 +572,9 @@ function Rename({ dealer, onDone }: { dealer: DealerDetail; onDone: (d: DealerDe
           save.mutate();
         }}
       >
-        <input className="input" required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} aria-label="Dealer name" />
+        <input className="input" required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} aria-label={t("Dealer name")} />
         <button className="btn" disabled={save.isPending || name.trim() === dealer.name || name.trim().length < 2}>
-          {save.isPending ? "Saving…" : "Rename"}
+          {save.isPending ? t("Saving…") : t("Rename")}
         </button>
       </form>
       {save.error && <p className="error-text">{errorText(save.error)}</p>}
@@ -604,13 +596,12 @@ function Suspend({ dealer, onDone }: { dealer: DealerDetail; onDone: (d: DealerD
   if (dealer.status === "suspended") {
     return (
       <section className="block suspended">
-        <h3>Suspended</h3>
+        <h3>{t("Suspended")}</h3>
         <p>
-          Since {dateTime(dealer.suspended_at)}
-          {dealer.suspended_reason ? ` · ${dealer.suspended_reason}` : ""}. Staff can't sign in and shops can't use the order app. Nothing has been deleted.
-        </p>
+          {t("Since")}{" "}{dateTime(dealer.suspended_at)}
+          {dealer.suspended_reason ? ` · ${dealer.suspended_reason}` : ""}{t(". Staff can't sign in and shops can't use the order app. Nothing has been deleted.")}</p>
         <button className="btn primary" disabled={change.isPending} onClick={() => change.mutate("active")}>
-          {change.isPending ? "Reactivating…" : "Reactivate dealer"}
+          {change.isPending ? t("Reactivating…") : t("Reactivate dealer")}
         </button>
         {change.error && <p className="error-text">{errorText(change.error)}</p>}
       </section>
@@ -618,13 +609,12 @@ function Suspend({ dealer, onDone }: { dealer: DealerDetail; onDone: (d: DealerD
   }
   return (
     <section className="block">
-      <h3>Suspend</h3>
+      <h3>{t("Suspend")}</h3>
       {!confirming ? (
         <>
-          <p className="muted">Stops the dealer's staff signing in and its shops ordering. Nothing is deleted; you can reactivate any time.</p>
+          <p className="muted">{t("Stops the dealer's staff signing in and its shops ordering. Nothing is deleted; you can reactivate any time.")}</p>
           <button className="btn danger" onClick={() => setConfirming(true)}>
-            Suspend dealer…
-          </button>
+            {t("Suspend dealer…")}</button>
         </>
       ) : (
         <form
@@ -634,19 +624,17 @@ function Suspend({ dealer, onDone }: { dealer: DealerDetail; onDone: (d: DealerD
           }}
         >
           <div className="field">
-            <label htmlFor="reason">Reason (only admins see it)</label>
-            <input id="reason" className="input" maxLength={300} placeholder="e.g. payment overdue" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <label htmlFor="reason">{t("Reason (only admins see it)")}</label>
+            <input id="reason" className="input" maxLength={300} placeholder={t("e.g. payment overdue")} value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
           <p className="warn-text">
-            {dealer.name}'s staff will be signed out now and {dealer.retailers} shop{dealer.retailers === 1 ? "" : "s"} will lose access until you reactivate.
-          </p>
+            {dealer.name}{t("'s staff will be signed out now and")}{" "}{dealer.retailers} {" "}{t("shop")}{dealer.retailers === 1 ? "" : "s"} {" "}{t("will lose access until you reactivate.")}</p>
           <div className="actions">
             <button className="btn danger-solid" disabled={change.isPending}>
-              {change.isPending ? "Suspending…" : `Suspend ${dealer.name}`}
+              {change.isPending ? t("Suspending…") : `Suspend ${dealer.name}`}
             </button>
             <button type="button" className="btn" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
           </div>
           {change.error && <p className="error-text">{errorText(change.error)}</p>}
         </form>
@@ -668,15 +656,15 @@ function Staff({ dealer, onChange }: { dealer: DealerDetail; onChange: () => voi
   const owners = dealer.staff.filter((s) => s.active && s.role === "OWNER");
   return (
     <section className="block">
-      <h3>Staff</h3>
-      {!owners.length && <p className="bad-text">No owner has signed in yet{dealer.invitations.length ? " — the invite below is waiting." : ". Send an owner invite below."}</p>}
+      <h3>{t("Staff")}</h3>
+      {!owners.length && <p className="bad-text">{t("No owner has signed in yet")}{dealer.invitations.length ? t(" — the invite below is waiting.") : ". Send an owner invite below."}</p>}
       {!!dealer.staff.length && (
         <table className="table compact">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Last seen</th>
+              <th>{t("Name")}</th>
+              <th>{t("Role")}</th>
+              <th>{t("Last seen")}</th>
             </tr>
           </thead>
           <tbody>
@@ -686,27 +674,26 @@ function Staff({ dealer, onChange }: { dealer: DealerDetail; onChange: () => voi
                   {s.display_name}
                   <div className="muted small">{s.email}</div>
                 </td>
-                <td>{s.active ? ROLE[s.role] : "Removed"}</td>
+                <td>{s.active ? t(ROLE[s.role]) : t("Removed")}</td>
                 <td>{dateTime(s.last_seen_at)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <p className="muted small">The owner adds and removes other staff from the staff dashboard.</p>
+      <p className="muted small">{t("The owner adds and removes other staff from the staff dashboard.")}</p>
 
       {!!dealer.invitations.length && (
         <>
-          <h4>Waiting invites</h4>
+          <h4>{t("Waiting invites")}</h4>
           <ul className="invites">
             {dealer.invitations.map((i) => (
               <li key={i.id}>
                 <span>
-                  {i.email} · {ROLE[i.role]} · expires {date(i.expires_at)}
+                  {t("{email} · {ROLE} · expires {expires_at}", { email: i.email, ROLE: t(ROLE[i.role]), expires_at: date(i.expires_at) })}
                 </span>
                 <button className="btn small danger" disabled={revoke.isPending} onClick={() => revoke.mutate(i.id)}>
-                  Cancel
-                </button>
+                  {t("Cancel")}</button>
               </li>
             ))}
           </ul>
@@ -715,11 +702,10 @@ function Staff({ dealer, onChange }: { dealer: DealerDetail; onChange: () => voi
 
       {invite.data ? (
         <>
-          <h4>New owner invite</h4>
+          <h4>{t("New owner invite")}</h4>
           <InviteLink invite={invite.data} dealerName={dealer.name} />
           <button className="btn small" onClick={() => invite.reset()}>
-            Done
-          </button>
+            {t("Done")}</button>
         </>
       ) : (
         <form
@@ -729,12 +715,12 @@ function Staff({ dealer, onChange }: { dealer: DealerDetail; onChange: () => voi
             invite.mutate();
           }}
         >
-          <h4>Invite an owner</h4>
-          <p className="muted small">For a lost or expired link, or a second owner. A new link replaces any unused one for that email.</p>
+          <h4>{t("Invite an owner")}</h4>
+          <p className="muted small">{t("For a lost or expired link, or a second owner. A new link replaces any unused one for that email.")}</p>
           <div className="row">
-            <input className="input" type="email" required placeholder="owner@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Owner email" />
+            <input className="input" type="email" required placeholder={t("owner@example.com")} value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t("Owner email")} />
             <button className="btn" disabled={invite.isPending}>
-              {invite.isPending ? "Making link…" : "Make invite link"}
+              {invite.isPending ? t("Making link…") : t("Make invite link")}
             </button>
           </div>
           {invite.error && <p className="error-text">{errorText(invite.error)}</p>}

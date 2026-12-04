@@ -5,8 +5,9 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
+import { t } from "@fmcg/i18n";
 
-const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "Could not reach the server.");
+const errorText = (e: unknown) => (e instanceof ApiError ? e.message : t("Could not reach the server."));
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -19,13 +20,11 @@ export function ForgotPasswordPage() {
     return (
       <div className="auth">
         <div className="card">
-          <h1>Check your email</h1>
+          <h1>{t("Check your email")}</h1>
           <p className="sub">
-            If <strong>{email}</strong> has an account, we've sent it a link to choose a new password. The link works for 30 minutes. Check your spam folder too.
-          </p>
+            {t("If")}{" "}<strong>{email}</strong> {" "}{t("has an account, we've sent it a link to choose a new password. The link works for 30 minutes. Check your spam folder too.")}</p>
           <Link className="btn" style={{ width: "100%" }} to="/login">
-            Back to sign in
-          </Link>
+            {t("Back to sign in")}</Link>
         </div>
       </div>
     );
@@ -33,10 +32,10 @@ export function ForgotPasswordPage() {
   return (
     <div className="auth">
       <form className="card" onSubmit={submit}>
-        <h1>Forgot password</h1>
-        <p className="sub">Enter the email you sign in with. We'll send you a link to choose a new password.</p>
+        <h1>{t("Forgot password")}</h1>
+        <p className="sub">{t("Enter the email you sign in with. We'll send you a link to choose a new password.")}</p>
         <div className="field">
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">{t("Email")}</label>
           <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         {ask.error && (
@@ -45,10 +44,10 @@ export function ForgotPasswordPage() {
           </p>
         )}
         <button className="btn primary" style={{ width: "100%" }} disabled={ask.isPending}>
-          {ask.isPending ? "Sending…" : "Send reset link"}
+          {ask.isPending ? t("Sending…") : t("Send reset link")}
         </button>
         <p className="hint" style={{ marginTop: 14 }}>
-          <Link to="/login">Back to sign in</Link>
+          <Link to="/login">{t("Back to sign in")}</Link>
         </p>
       </form>
     </div>
@@ -59,9 +58,9 @@ export function ResetPasswordPage() {
   const [params] = useSearchParams();
   // Read once, then dropped from the address bar so it is not left in history or shared by accident.
   const [token] = useState(() => {
-    const t = params.get("token") ?? "";
-    if (t) history.replaceState(null, "", "/reset-password");
-    return t;
+    const tv = params.get("token") ?? "";
+    if (tv) history.replaceState(null, "", "/reset-password");
+    return tv;
   });
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -83,11 +82,10 @@ export function ResetPasswordPage() {
     return (
       <div className="auth">
         <div className="card">
-          <h1>Password changed</h1>
-          <p className="sub">You've been signed out on every device. Sign in with your new password.</p>
+          <h1>{t("Password changed")}</h1>
+          <p className="sub">{t("You've been signed out on every device. Sign in with your new password.")}</p>
           <Link className="btn primary" style={{ width: "100%" }} to="/login">
-            Sign in
-          </Link>
+            {t("Sign in")}</Link>
         </div>
       </div>
     );
@@ -96,30 +94,29 @@ export function ResetPasswordPage() {
     return (
       <div className="auth">
         <div className="card">
-          <h1>Link not valid</h1>
-          <p className="sub">This link has expired or was already used.</p>
+          <h1>{t("Link not valid")}</h1>
+          <p className="sub">{t("This link has expired or was already used.")}</p>
           <Link className="btn primary" style={{ width: "100%" }} to="/forgot-password">
-            Get a new link
-          </Link>
+            {t("Get a new link")}</Link>
         </div>
       </div>
     );
   }
-  if (!info.data) return <div className="empty">Loading…</div>;
+  if (!info.data) return <div className="empty">{t("Loading…")}</div>;
   return (
     <div className="auth">
       <form className="card" onSubmit={submit}>
-        <h1>Choose a new password</h1>
+        <h1>{t("Choose a new password")}</h1>
         <p className="sub">{info.data.email}</p>
         <div className="field">
-          <label htmlFor="pw">New password</label>
+          <label htmlFor="pw">{t("New password")}</label>
           <input id="pw" className="input" type="password" required minLength={10} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <span className="hint">At least 10 characters.</span>
+          <span className="hint">{t("At least 10 characters.")}</span>
         </div>
         <div className="field">
-          <label htmlFor="pw2">Type it again</label>
+          <label htmlFor="pw2">{t("Type it again")}</label>
           <input id="pw2" className="input" type="password" required autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-          {mismatch && <span className="error-text">The two passwords are different.</span>}
+          {mismatch && <span className="error-text">{t("The two passwords are different.")}</span>}
         </div>
         {save.error && (
           <p className="error-text" role="alert">
@@ -127,7 +124,7 @@ export function ResetPasswordPage() {
           </p>
         )}
         <button className="btn primary" style={{ width: "100%" }} disabled={save.isPending || mismatch}>
-          {save.isPending ? "Saving…" : "Save new password"}
+          {save.isPending ? t("Saving…") : t("Save new password")}
         </button>
       </form>
     </div>

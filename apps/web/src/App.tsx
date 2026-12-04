@@ -17,8 +17,9 @@ import { Icon } from "./icons";
 import { ThemeSwitch } from "./theme";
 import { LiveProvider, faceColour, firstInitial, useLive, usePresence, type OrderStats } from "./live";
 import { AboutPage, ContactPage, JoinPage, Landing, PrivacyPage, TermsPage } from "./site/Site";
+import { t, LanguageSelect, tk } from "@fmcg/i18n";
 
-export const ROLE_LABEL = { OWNER: "Owner", OPERATOR: "Operator", VIEWER: "Viewer" } as const;
+export const ROLE_LABEL = { OWNER: tk("Owner"), OPERATOR: tk("Operator"), VIEWER: tk("Viewer") } as const;
 
 export function useSignOut() {
   const qc = useQueryClient();
@@ -42,13 +43,13 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { to: "/today", label: "Today", short: "Today", icon: "home", perm: "orders.view" },
-  { to: "/orders", label: "Orders", short: "Orders", icon: "orders", perm: "orders.view" },
-  { to: "/conversations", label: "Chats", short: "Chats", icon: "chat" },
-  { to: "/catalogue", label: "Products", short: "Products", icon: "box", perm: "catalogue.view" },
-  { to: "/retailers", label: "Shops", short: "Shops", icon: "store", perm: "orders.view" },
-  { to: "/integration", label: "Tally integration", short: "Tally", icon: "plug", soon: true },
-  { to: "/staff", label: "Staff", short: "Staff", icon: "users", perm: "users.manage" },
+  { to: "/today", label: tk("Today"), short: tk("Today"), icon: "home", perm: "orders.view" },
+  { to: "/orders", label: tk("Orders"), short: tk("Orders"), icon: "orders", perm: "orders.view" },
+  { to: "/conversations", label: tk("Chats"), short: tk("Chats"), icon: "chat" },
+  { to: "/catalogue", label: tk("Products"), short: tk("Products"), icon: "box", perm: "catalogue.view" },
+  { to: "/retailers", label: tk("Shops"), short: tk("Shops"), icon: "store", perm: "orders.view" },
+  { to: "/integration", label: tk("Tally integration"), short: "Tally", icon: "plug", soon: true },
+  { to: "/staff", label: tk("Staff"), short: tk("Staff"), icon: "users", perm: "users.manage" },
 ];
 
 /** Desktop: the navy top bar with the menu, live status, who is online and the account menu. */
@@ -72,7 +73,7 @@ function TopBar() {
   const online = here.filter((p) => p.state === "online").length;
   return (
     <header className="topbar">
-      <Link to="/" className="brand" aria-label="OrderLion home">
+      <Link to="/" className="brand" aria-label={t("OrderLion home")}>
         <span className="brand-mark">
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
@@ -81,19 +82,19 @@ function TopBar() {
           <span className="tenant-name">{me.tenant?.name}</span>
         </span>
       </Link>
-      <nav className="nav" aria-label="Main navigation">
+      <nav className="nav" aria-label={t("Main navigation")}>
         {NAV.filter((n) => !n.soon && (!n.perm || me.permissions.includes(n.perm))).map((n) => (
           <NavLink key={n.to} to={n.to}>
             <Icon name={n.icon} />
-            {n.short}
+            {t(n.short)}
             {n.to === "/orders" && (stats.data?.to_check ?? 0) > 0 && <span className="n">{stats.data!.to_check}</span>}
           </NavLink>
         ))}
       </nav>
       <span className="sp" />
       <div className="top-right">
-        <span className={`live${connected ? "" : " off"}`} title={connected ? "Updates arrive by themselves" : "Reconnecting…"}>
-          {connected ? "Live" : "Offline"}
+        <span className={`live${connected ? "" : " off"}`} title={connected ? t("Updates arrive by themselves") : t("Reconnecting…")}>
+          {connected ? t("Live") : t("Offline")}
         </span>
         {here.length > 0 && (
           <span className="faces" title={here.map((p) => `${p.display_name}: ${p.state}`).join(", ")}>
@@ -102,11 +103,11 @@ function TopBar() {
                 {firstInitial(p.display_name)}
               </span>
             ))}
-            <span className="faces-n">{online} online</span>
+            <span className="faces-n">{t("{online} online", { online: online })}</span>
           </span>
         )}
         <details className="me-menu">
-          <summary aria-label="Account">
+          <summary aria-label={t("Account")}>
             <span className="face plain" style={{ background: faceColour(me.user.id) }}>
               {firstInitial(me.user.display_name)}
             </span>
@@ -115,29 +116,31 @@ function TopBar() {
             <div>
               <div className="who">{me.user.display_name}</div>
               <div className="role">
-                {ROLE_LABEL[me.role]} · {me.tenant?.name}
+                {t(ROLE_LABEL[me.role])} · {me.tenant?.name}
               </div>
             </div>
             {me.tenants.length > 1 && (
               <label className="field" style={{ margin: 0 }}>
-                <span className="role">Distributor</span>
+                <span className="role">{t("Distributor")}</span>
                 <select className="select" value={me.tenant?.id} onChange={(e) => switchTenant.mutate(e.target.value)}>
-                  {me.tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
+                  {me.tenants.map((tv) => (
+                    <option key={tv.id} value={tv.id}>
+                      {tv.name}
                     </option>
                   ))}
                 </select>
               </label>
             )}
             <ThemeSwitch />
+            <label className="field lang-field" style={{ margin: 0 }}>
+              <span className="role">{t("Language")}</span>
+              <LanguageSelect className="select" />
+            </label>
             <hr />
             <Link to="/integration" className="linkbtn muted">
-              Tally integration (coming soon)
-            </Link>
+              {t("Tally integration (coming soon)")}</Link>
             <button className="btn small" onClick={() => signOut.mutate()}>
-              Sign out
-            </button>
+              {t("Sign out")}</button>
           </div>
         </details>
       </div>
@@ -153,16 +156,16 @@ function TabBar() {
   const me = useMe();
   const tabs = NAV.filter((n) => PHONE_TABS.includes(n.to) && (!n.perm || me.permissions.includes(n.perm)));
   return (
-    <nav className="tabbar" aria-label="Main navigation">
+    <nav className="tabbar" aria-label={t("Main navigation")}>
       {tabs.map((n) => (
         <NavLink key={n.to} to={n.to}>
           <Icon name={n.icon} size={22} />
-          <span>{n.short}</span>
+          <span>{t(n.short)}</span>
         </NavLink>
       ))}
       <NavLink to="/more">
         <Icon name="more" size={22} />
-        <span>More</span>
+        <span>{t("More")}</span>
       </NavLink>
     </nav>
   );
@@ -191,7 +194,7 @@ function Shell() {
           <Route
             path="/integration"
             element={
-              <ComingSoon title="Tally integration" icon="plug" points={["Connector status", "Last product and price sync", "Sales Orders sent to Tally"]} />
+              <ComingSoon title={t("Tally integration")} icon="plug" points={["Connector status", "Last product and price sync", "Sales Orders sent to Tally"]} />
             }
           />
           <Route path="*" element={<Home />} />
