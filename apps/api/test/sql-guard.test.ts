@@ -23,6 +23,9 @@ const REVIEWED = new Set([
   "packages/orders/src/retailers.ts: SELECT",
   "packages/orders/src/store.ts: SUMMARY",
   "packages/orders/src/store.ts: where.length ? \"WHERE \" + where.join(\" AND \") : \"\"", // conditions with $n placeholders only
+  "apps/api/src/lib/ai-guard.ts: DAY", // a fixed SQL expression for today's date in India
+  "apps/api/src/lib/ai-guard.ts: col", // "calls" or "refused", chosen in code
+  "apps/api/src/routes/admin.ts: day", // the same fixed date expression
   "packages/orders/src/store.ts: SUMMARY.replace(\"SELECT o.id,\", \"SELECT v.id AS version_id, v.summary_hash, o.id,\")",
 ]);
 

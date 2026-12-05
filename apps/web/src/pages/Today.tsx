@@ -68,6 +68,8 @@ const REASON: Record<string, string> = {
   cancel_request: tk("Wants to cancel an order"),
   handoff: tk("Asked for staff"),
   missed_message: tk("Message arrived while offline"),
+  misuse: tk("Abusive or trick messages"),
+  ai_limit: tk("Assistant's daily limit reached"),
 };
 
 const greeting = () => {

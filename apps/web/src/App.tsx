@@ -5,19 +5,22 @@ import { RequireAuth, useMe } from "./auth";
 import { LoginPage } from "./pages/Login";
 import { AcceptInvitePage } from "./pages/AcceptInvite";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/ResetPassword";
-import { ConversationsPage } from "./pages/Conversations";
-import { UsersPage } from "./pages/Users";
 import { ComingSoon } from "./pages/ComingSoon";
-import { CataloguePage } from "./pages/Catalogue";
-import { OrdersPage } from "./pages/Orders";
-import { RetailersPage } from "./pages/Retailers";
-import { MorePage } from "./pages/More";
-import { TodayPage } from "./pages/Today";
 import { Icon } from "./icons";
 import { ThemeSwitch } from "./theme";
 import { LiveProvider, faceColour, firstInitial, useLive, usePresence, type OrderStats } from "./live";
 import { AboutPage, ContactPage, JoinPage, Landing, PrivacyPage, TermsPage } from "./site/Site";
 import { t, LanguageSelect, tk } from "@fmcg/i18n";
+import { lazy, Suspense } from "react";
+
+// Dashboard pages load only after sign-in, so website visitors never download them.
+const ConversationsPage = lazy(() => import("./pages/Conversations").then((m) => ({ default: m.ConversationsPage })));
+const UsersPage = lazy(() => import("./pages/Users").then((m) => ({ default: m.UsersPage })));
+const CataloguePage = lazy(() => import("./pages/Catalogue").then((m) => ({ default: m.CataloguePage })));
+const OrdersPage = lazy(() => import("./pages/Orders").then((m) => ({ default: m.OrdersPage })));
+const RetailersPage = lazy(() => import("./pages/Retailers").then((m) => ({ default: m.RetailersPage })));
+const MorePage = lazy(() => import("./pages/More").then((m) => ({ default: m.MorePage })));
+const TodayPage = lazy(() => import("./pages/Today").then((m) => ({ default: m.TodayPage })));
 
 export const ROLE_LABEL = { OWNER: tk("Owner"), OPERATOR: tk("Operator"), VIEWER: tk("Viewer") } as const;
 
@@ -181,6 +184,7 @@ function Shell() {
     <div className={`shell${inThread ? " in-thread" : ""}`}>
       <TopBar />
       <main className="main">
+        <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
         <Routes>
           <Route path="/today" element={<TodayPage />} />
           <Route path="/conversations" element={<ConversationsPage />} />
@@ -199,6 +203,7 @@ function Shell() {
           />
           <Route path="*" element={<Home />} />
         </Routes>
+        </Suspense>
       </main>
       <TabBar />
     </div>

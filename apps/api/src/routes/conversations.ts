@@ -16,7 +16,8 @@ async function conversationDetail(tx: Tx, id: string) {
     `SELECT c.id, c.owner_mode, c.assigned_user_id, au.display_name AS assigned_user_name, c.last_inbound_at,
             c.created_at, c.updated_at, ct.id AS contact_id, ct.phone_e164, ct.profile_name, ct.tenant_id,
             rt.shop_name AS retailer_name, ca.display_phone AS channel_phone, ca.provider AS channel,
-            c.needs_attention, c.attention_at, c.draft_json
+            c.needs_attention, c.attention_at, c.draft_json,
+            rt.id AS retailer_id, CASE WHEN rt.chat_paused_until > now() THEN rt.chat_paused_until END AS chat_paused_until
        FROM conversations c
        JOIN contacts ct ON ct.tenant_id = c.tenant_id AND ct.id = c.contact_id
        JOIN channel_accounts ca ON ca.tenant_id = c.tenant_id AND ca.id = c.channel_account_id

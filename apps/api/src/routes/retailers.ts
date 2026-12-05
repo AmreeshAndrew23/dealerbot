@@ -31,6 +31,18 @@ export const retailerRoutes: FastifyPluginAsync<{ appUrl: string }> = async (app
     });
   });
 
+  /** Guardrails: staff turn a shop's chat back on after it was paused for misuse. */
+  app.post("/v1/retailers/:id/chat-resume", async (req) => {
+    const st = requireStaff(req, "conversations.reply");
+    const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
+    return withTenantTx(st.tenantId, async (tx) => {
+      const r = await tx.query(`UPDATE retailers SET chat_paused_until = NULL, misuse_count = 0, updated_at = now() WHERE id = $1 RETURNING id`, [id]);
+      if (!r.rowCount) throw notFound("Shop");
+      await writeAudit(tx, { tenant_id: st.tenantId, actor_type: "user", actor_id: st.userId, action: "retailer.chat_resumed", entity_type: "retailer", entity_id: id });
+      return { ok: true };
+    });
+  });
+
   app.delete("/v1/retailers/:id/app-code", async (req) => {
     const s = requireStaff(req, "contacts.authorise");
     const { id } = parse(z.object({ id: z.string().uuid() }), req.params);

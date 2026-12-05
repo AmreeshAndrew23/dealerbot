@@ -157,7 +157,7 @@ export async function finishStaffReply(tx: Tx, tenantId: string, id: string, err
   );
 }
 
-export type AttentionReason = "question" | "cancel_request" | "handoff" | "missed_message";
+export type AttentionReason = "question" | "cancel_request" | "handoff" | "missed_message" | "misuse" | "ai_limit";
 
 /** Flags a conversation for staff (newest reason wins). Cleared when staff reply or hand it back. */
 export async function flagAttention(tx: Tx, tenantId: string, conversationId: string, reason: AttentionReason): Promise<void> {

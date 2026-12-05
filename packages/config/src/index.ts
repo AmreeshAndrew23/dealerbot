@@ -37,6 +37,21 @@ const schema = z.object({
   PUBLIC_CONTACT_EMAIL: z.string().default(""),
   /** WhatsApp / phone number shown on the public website, e.g. +91 98765 43210. Empty = not shown. */
   PUBLIC_CONTACT_PHONE: z.string().default(""),
+  /**
+   * Daily limits on AI calls (guardrails, 5 Dec 2026): chat messages read by the model and voice
+   * recordings turned into text, per shop, per dealer and for the whole service. Over a limit the
+   * chat goes to the dealer's staff; App admin is warned at AI_WARN_PERCENT.
+   */
+  AI_CHAT_PER_SHOP_DAY: z.coerce.number().int().positive().default(150),
+  AI_VOICE_PER_SHOP_DAY: z.coerce.number().int().positive().default(40),
+  AI_CHAT_PER_DEALER_DAY: z.coerce.number().int().positive().default(3000),
+  AI_VOICE_PER_DEALER_DAY: z.coerce.number().int().positive().default(400),
+  AI_CHAT_ALL_DAY: z.coerce.number().int().positive().default(10000),
+  AI_VOICE_ALL_DAY: z.coerce.number().int().positive().default(1500),
+  AI_WARN_PERCENT: z.coerce.number().int().min(1).max(100).default(80),
+  /** Misuse (abusive or trick messages) within a day before a shop's chat is paused, and for how long. */
+  MISUSE_STRIKES: z.coerce.number().int().positive().default(3),
+  MISUSE_PAUSE_MINUTES: z.coerce.number().int().positive().default(60),
 });
 
 export type AppConfig = z.infer<typeof schema>;

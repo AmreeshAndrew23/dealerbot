@@ -21,6 +21,7 @@ import type { Extractor } from "@fmcg/orders";
 import { ApiError } from "./lib/errors";
 import { registerStaticSites } from "./static-sites";
 import { brevoMailer, type SendMail } from "./lib/mail";
+import { aiGuard, limitsFor } from "./lib/ai-guard";
 import type { Transcriber } from "./lib/transcribe";
 import { repoRoot } from "@fmcg/config";
 import path from "node:path";
@@ -121,8 +122,23 @@ export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): 
   app.register(orderRoutes);
   app.register(todayRoutes);
   app.register(retailerRoutes, { appUrl: deps.config.RETAILER_APP_URL });
-  app.register(retailerAppRoutes, { secureCookie: deps.secureCookie ?? true, extract: deps.extract, transcribe: deps.transcribe });
-  app.register(adminRoutes, { secureCookie: deps.secureCookie ?? true });
+  // Guardrails (5 Dec 2026): daily AI limits, with an email to every App admin when one is nearly
+  // or fully used, or OpenAI runs out of credit; misuse pauses a shop's chat after repeated strikes.
+  const mail = deps.sendMail ?? brevoMailer(deps.config, app.log);
+  const guard = aiGuard(deps.config, async (a) => {
+    const admins = (await getPool().query<{ email: string }>(`SELECT email FROM platform_admins WHERE active`)).rows;
+    const what = a.kind === "credit_out" ? "OpenAI is out of credit" : a.kind === "limit_reached" ? "An AI daily limit was reached" : "An AI daily limit is nearly used";
+    const text = `${what}: ${a.detail} (${a.scope === "all" ? "whole service" : "one dealer"}). See App admin → AI use. Chats over a limit go to the dealer's staff.`;
+    for (const x of admins) await mail({ to: x.email, subject: `OrderLion: ${what}`, text, html: `<p>${text}</p>` }).catch((err) => app.log.error({ err }, "AI alert email failed"));
+  });
+  app.register(retailerAppRoutes, {
+    secureCookie: deps.secureCookie ?? true,
+    extract: deps.extract,
+    transcribe: deps.transcribe,
+    guard,
+    misuse: { strikes: deps.config.MISUSE_STRIKES, pauseMinutes: deps.config.MISUSE_PAUSE_MINUTES },
+  });
+  app.register(adminRoutes, { secureCookie: deps.secureCookie ?? true, aiLimits: { chat: limitsFor(deps.config, "chat"), voice: limitsFor(deps.config, "voice") } });
   app.register(publicRoutes, { contactEmail: deps.config.PUBLIC_CONTACT_EMAIL, contactPhone: deps.config.PUBLIC_CONTACT_PHONE });
 
   app.get("/health", async (_req, reply) => {

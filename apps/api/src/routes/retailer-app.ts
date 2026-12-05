@@ -16,12 +16,15 @@ import {
   cartMessage,
   cleanChatText,
   ensureDirectChannel,
+  flagAttention,
+  looksLikeTrick,
   getOrder,
   loadDraft,
   newDraft,
   orderCard,
   resumeAfterStaff,
   normalisePhone,
+  openAiExtractor,
   recordInbound,
   recordSentReply,
   runRetailerTurn,
@@ -29,8 +32,11 @@ import {
   setOwnerMode,
   REPLY_LANGS,
   type Extractor,
+  type Misuse,
   type ReplyLang,
 } from "@fmcg/orders";
+import { AiLimitError, type AiGuard } from "../lib/ai-guard";
+import { say } from "../lib/say";
 import { verifyPassword } from "../auth/password";
 import {
   createRetailerSession,
@@ -191,10 +197,19 @@ function allowChat(key: string): boolean {
   return ++v.n <= 60;
 }
 
-export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extract?: Extractor; transcribe?: Transcriber }> = async (
-  app,
-  { secureCookie, extract, transcribe = openAiTranscriber },
-) => {
+export interface MisuseRules {
+  /** Misuse messages within a day before the shop's chat is paused. */
+  strikes: number;
+  pauseMinutes: number;
+}
+
+export const retailerAppRoutes: FastifyPluginAsync<{
+  secureCookie: boolean;
+  extract?: Extractor;
+  transcribe?: Transcriber;
+  guard?: AiGuard;
+  misuse?: MisuseRules;
+}> = async (app, { secureCookie, extract, transcribe = openAiTranscriber, guard, misuse: rules = { strikes: 3, pauseMinutes: 60 } }) => {
   // Recorded audio arrives as the raw request body (audio/webm, audio/mp4, ...).
   app.addContentTypeParser(/^audio\//, { parseAs: "buffer", bodyLimit: VOICE_MAX_BYTES }, (_req, body, done) => done(null, body));
   /** The signed-in phone and the dealer named in the URL (404 for any dealer it is not linked to). */
@@ -278,6 +293,47 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
    * One retailer message to one dealer, answered by the assistant (or left for staff). client_id
    * makes a retry safe: the same id is stored and answered once.
    */
+  /** Guardrails: a shop whose chat is paused for misuse cannot send messages, carts or voice. */
+  async function assertNotPaused(s: RetailerSession) {
+    const r = await withTenantTx(s.tenantId, (tx) =>
+      tx.query(`SELECT 1 FROM retailers WHERE id = $1 AND chat_paused_until > now()`, [s.retailerId]),
+    );
+    if (r.rowCount)
+      throw new ApiError(423, "CHAT_PAUSED", "Your chat with this dealer is paused for a while because of earlier messages. Your dealer's staff can turn it back on.");
+  }
+
+  /**
+   * An abusive or trick message: nothing in it is acted on, the shop gets a polite reply, the chat
+   * is flagged for the dealer's staff, and repeated misuse within a day pauses the shop's chat.
+   */
+  async function recordMisuse(tx: Parameters<Parameters<typeof withTx>[0]>[0], s: RetailerSession, conversationId: string, kind: Exclude<Misuse, "none">) {
+    const r = (
+      await tx.query<{ misuse_count: number }>(
+        `UPDATE retailers SET misuse_count = CASE WHEN misuse_last_at > now() - interval '1 day' THEN misuse_count + 1 ELSE 1 END,
+                misuse_last_at = now(), updated_at = now()
+          WHERE tenant_id = $1 AND id = $2 RETURNING misuse_count`,
+        [s.tenantId, s.retailerId],
+      )
+    ).rows[0];
+    const paused = (r?.misuse_count ?? 0) >= rules.strikes;
+    if (paused)
+      await tx.query(
+        `UPDATE retailers SET chat_paused_until = now() + make_interval(mins => $3), misuse_count = 0 WHERE tenant_id = $1 AND id = $2`,
+        [s.tenantId, s.retailerId, rules.pauseMinutes],
+      );
+    await flagAttention(tx, s.tenantId, conversationId, "misuse");
+    await writeAudit(tx, {
+      tenant_id: s.tenantId,
+      actor_type: "system",
+      actor_id: s.phone,
+      action: paused ? "retailer.chat_paused" : "retailer.misuse",
+      entity_type: "retailer",
+      entity_id: s.retailerId,
+      details: { kind, count: r?.misuse_count ?? null, ...(paused ? { minutes: rules.pauseMinutes } : {}) },
+    });
+    return paused;
+  }
+
   async function chatTurn(
     req: FastifyRequest,
     s: RetailerSession,
@@ -310,6 +366,40 @@ export const retailerAppRoutes: FastifyPluginAsync<{ secureCookie: boolean; extr
 ${body}`;
           state = { ...state, lang: appLang, held: null };
         }
+        const lang = appLang ?? state.lang ?? before?.lang ?? null;
+        // Guardrails: plain attempts to give the assistant new instructions never reach the model;
+        // the model labels subtler tricks and abuse. Daily AI limits apply to model calls only.
+        let misuse: Misuse = !c && looksLikeTrick(said) ? "trick" : "none";
+        const base = c?.extract ?? extract;
+        const guarded: Extractor | undefined =
+          c || !guard
+            ? base
+            : async (m, ctx, signal) => {
+                await guard.take("chat", s.tenantId, s.retailerId);
+                try {
+                  const ex = await (base ?? openAiExtractor)(m, ctx, signal);
+                  if (ex.misuse && ex.misuse !== "none") misuse = ex.misuse;
+                  return ex;
+                } catch (err) {
+                  if (await guard.providerFailed(err)) throw new AiLimitError("all");
+                  throw err;
+                }
+              };
+        if (misuse !== "none") {
+          await withTx(async (tx) => {
+            const paused = await recordMisuse(tx, s, rec.conversationId, misuse as Exclude<Misuse, "none">);
+            await recordSentReply(tx, {
+              tenantId: s.tenantId,
+              conversationId: rec.conversationId,
+              key: replyKey,
+              text: paused
+                ? say("This chat is paused for a while. Your dealer's staff have been told and will contact you.", lang)
+                : say("Sorry, I can only help with orders. Prices and offers are set by your dealer. Please send the items you need.", lang),
+              origin: "system",
+            });
+          });
+          return { ok: true, replied: true };
+        }
         const turn = await runRetailerTurn({
           tenant: { id: s.tenantId, name: s.tenantName },
           state,
@@ -320,8 +410,26 @@ ${body}`;
           contactPhone: s.phone,
           retailerId: s.retailerId,
           conversationId: rec.conversationId,
-          extract: c?.extract ?? extract,
+          extract: guarded,
         });
+        // The model said the message was abusive or a trick: act on none of it.
+        if (misuse !== "none") {
+          await withTx(async (tx) => {
+            const paused = await recordMisuse(tx, s, rec.conversationId, misuse as Exclude<Misuse, "none">);
+            await recordSentReply(tx, {
+              tenantId: s.tenantId,
+              conversationId: rec.conversationId,
+              key: replyKey,
+              text: paused
+                ? say("This chat is paused for a while. Your dealer's staff have been told and will contact you.", lang)
+                : misuse === "abusive"
+                  ? say("Please keep the chat polite. I can help you with orders; your dealer's staff will see this chat.", lang)
+                  : say("Sorry, I can only help with orders. Prices and offers are set by your dealer. Please send the items you need.", lang),
+              origin: "system",
+            });
+          });
+          return { ok: true, replied: true };
+        }
         await withTx(async (tx) => {
           await saveDraft(tx, s.tenantId, rec.conversationId, turn.state);
           // The app draws an order summary or a placed order as a card (the text stays the message).
@@ -331,6 +439,23 @@ ${body}`;
         });
         return { ok: true, replied: turn.reply !== null };
       } catch (err) {
+        // A daily AI limit (or no AI credit): the dealer's staff take the chat; nothing is lost.
+        if (err instanceof AiLimitError) {
+          req.log.warn({ scope: err.scope, tenant: s.tenantId }, "AI limit: chat handed to staff");
+          const lang = appLang ?? before?.lang ?? null;
+          await withTx(async (tx) => {
+            await setOwnerMode(tx, s.tenantId, rec.conversationId, "HUMAN");
+            await flagAttention(tx, s.tenantId, rec.conversationId, "ai_limit");
+            await recordSentReply(tx, {
+              tenantId: s.tenantId,
+              conversationId: rec.conversationId,
+              key: replyKey,
+              text: say("The assistant is busy right now, so your message has gone to your dealer's staff. They will reply here.", lang),
+              origin: "system",
+            });
+          }).catch(() => undefined);
+          return { ok: true, replied: true };
+        }
         req.log.error({ err }, "app chat turn failed");
         await withTx((tx) => recordSentReply(tx, { tenantId: s.tenantId, conversationId: rec.conversationId, key: replyKey, text: SORRY, origin: "system" })).catch(() => undefined);
         return { ok: true, replied: true };
@@ -340,6 +465,7 @@ ${body}`;
 
   app.post("/v1/app/dealers/:dealer/messages", async (req) => {
     const { s } = await dealerFrom(req);
+    await assertNotPaused(s);
     const body = parse(
       z.object({
         text: z.string().max(2000).transform(cleanChatText).pipe(z.string().min(1, "Type a message first.")),
@@ -364,11 +490,21 @@ ${body}`;
     const audio = req.body as Buffer;
     if (!Buffer.isBuffer(audio) || audio.length < 1000) throw new ApiError(422, "VOICE_EMPTY", "The recording was too short. Hold the mic and speak your order.");
     if (!allowVoice(`${s.tenantId}|${s.retailerId}`)) throw new ApiError(429, "RATE_LIMITED", "Too many recordings. Please wait a few minutes or type your order.");
+    await assertNotPaused(s);
+    if (guard) {
+      try {
+        await guard.take("voice", s.tenantId, s.retailerId);
+      } catch (err) {
+        if (err instanceof AiLimitError) throw new ApiError(429, "AI_LIMIT", "Voice orders are resting for today. Please type your order instead.");
+        throw err;
+      }
+    }
     let text: string;
     try {
       text = (await transcribe(audio, mime, transcriptionHint(), AbortSignal.timeout(45_000))).trim();
     } catch (err) {
       req.log.error({ err }, "voice transcription failed");
+      if (guard && (await guard.providerFailed(err))) throw new ApiError(429, "AI_LIMIT", "Voice orders are resting for today. Please type your order instead.");
       throw new ApiError(503, "VOICE_UNAVAILABLE", "Could not understand the recording right now. Please try again or type your order.");
     }
     await withTx((tx) =>
@@ -393,6 +529,7 @@ ${body}`;
    */
   app.post("/v1/app/dealers/:dealer/cart", async (req) => {
     const { s } = await dealerFrom(req);
+    await assertNotPaused(s);
     const body = parse(
       z.object({
         client_id: z.string().uuid(),

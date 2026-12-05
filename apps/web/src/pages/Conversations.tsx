@@ -7,7 +7,7 @@ import { fmtDayHeading, fmtFull, fmtPhone, fmtRelativeDay, fmtTime, initials, sa
 import { Icon } from "../icons";
 import { useWide } from "../hooks";
 import { rupees, StatusBadge } from "./Orders";
-import { t, tk } from "@fmcg/i18n";
+import { dateFmt, t, tk } from "@fmcg/i18n";
 
 type Filter = "ALL" | "ATTENTION" | "BOT" | "HUMAN";
 
@@ -17,6 +17,8 @@ export const ATTENTION_TEXT: Record<AttentionReason, string> = {
   cancel_request: tk("Wants to cancel an order"),
   handoff: tk("Asked for staff"),
   missed_message: tk("Message arrived while offline"),
+  misuse: tk("Abusive or trick messages"),
+  ai_limit: tk("Assistant's daily limit reached"),
 };
 
 export function ConversationsPage() {
@@ -229,6 +231,10 @@ function Thread({ id }: { id: string }) {
   const takeover = useMutation({ mutationFn: () => api<ConversationDetail>(`/v1/conversations/${id}/takeover`, { method: "POST", body: {} }), onSuccess: setDetail });
   const resume = useMutation({ mutationFn: () => api<ConversationDetail>(`/v1/conversations/${id}/resume`, { method: "POST", body: {} }), onSuccess: setDetail });
   const markDone = useMutation({ mutationFn: () => api<ConversationDetail>(`/v1/conversations/${id}/attention/clear`, { method: "POST", body: {} }), onSuccess: setDetail });
+  const unpause = useMutation({
+    mutationFn: (retailerId: string) => api(`/v1/retailers/${retailerId}/chat-resume`, { method: "POST", body: {} }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["conversation", id] }),
+  });
 
   // Keep the newest message in view when new ones arrive.
   const scroller = useRef<HTMLDivElement>(null);
@@ -292,7 +298,11 @@ function Thread({ id }: { id: string }) {
             <div className="banner attention" role="status">
               <strong>{t("Needs reply: {ATTENTION_TEXT}", { ATTENTION_TEXT: t(ATTENTION_TEXT[d.needs_attention]) })}</strong>
               <span>
-                {d.needs_attention === "cancel_request"
+                {d.needs_attention === "misuse"
+                  ? t("The shop sent abusive messages or tried to change prices or the assistant's rules. Nothing in those messages was acted on.")
+                  : d.needs_attention === "ai_limit"
+                    ? t("The assistant reached its daily limit, so this chat came to you. Take over and reply.")
+                    : d.needs_attention === "cancel_request"
                   ? t("The shop asked to cancel their order. Cancel it on the Orders page (they are told automatically), then mark this done.")
                   : d.needs_attention === "missed_message"
                     ? t("This message arrived while the WhatsApp bridge was offline, so the assistant did not answer it.")
@@ -303,6 +313,16 @@ function Thread({ id }: { id: string }) {
               {canReply && (
                 <button className="btn small" onClick={() => markDone.mutate()} disabled={markDone.isPending}>
                   {t("Mark done")}</button>
+              )}
+            </div>
+          )}
+          {d.chat_paused_until && d.retailer_id && (
+            <div className="banner attention" role="status">
+              <strong>{t("Chat paused until {time}", { time: dateFmt({ hour: "numeric", minute: "2-digit" }).format(new Date(d.chat_paused_until)) })}</strong>
+              <span>{t("After repeated abusive or trick messages the shop cannot send messages or orders for a while.")}</span>
+              {canReply && (
+                <button className="btn small" onClick={() => unpause.mutate(d.retailer_id!)} disabled={unpause.isPending}>
+                  {t("Turn chat back on")}</button>
               )}
             </div>
           )}

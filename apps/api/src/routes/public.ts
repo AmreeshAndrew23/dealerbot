@@ -1,6 +1,9 @@
 // Public website API (no sign-in): the contact details to show, and the "join" form. A sign-up is
 // stored as a lead that only platform admins see (App admin → Sign-ups). Spam guards: a hidden
-// field people never fill, and at most 5 sign-ups per IP address per hour.
+// field people never fill; a form sent faster than a person can type (the page reports how long it
+// was open); at most 5 sign-ups per IP address an hour and 20 a day; at most 100 an hour from
+// everyone together (a flood from many addresses); and a phone number that already has an open
+// sign-up is not stored again. Dropped sign-ups get the same "thank you" so bots learn nothing.
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { withTx, writeAudit } from "@fmcg/db";
@@ -9,18 +12,26 @@ import { parse } from "../lib/validate";
 import { optionalGstin, optionalPan, optionalPhone, optionalPincode, panFromGstin } from "@fmcg/orders";
 import { phone } from "./dealer-profile";
 
-const perIp = new Map<string, { n: number; until: number }>();
 const HOUR = 60 * 60 * 1000;
-function allow(ip: string): boolean {
-  const now = Date.now();
-  if (perIp.size > 10_000) for (const [k, v] of perIp) if (v.until < now) perIp.delete(k);
-  const v = perIp.get(ip);
-  if (!v || v.until < now) {
-    perIp.set(ip, { n: 1, until: now + HOUR });
-    return true;
-  }
-  return ++v.n <= 5;
+/** A counter per key that resets after `windowMs`. */
+function limiter(max: number, windowMs: number) {
+  const m = new Map<string, { n: number; until: number }>();
+  return (key: string): boolean => {
+    const now = Date.now();
+    if (m.size > 10_000) for (const [k, v] of m) if (v.until < now) m.delete(k);
+    const v = m.get(key);
+    if (!v || v.until < now) {
+      m.set(key, { n: 1, until: now + windowMs });
+      return true;
+    }
+    return ++v.n <= max;
+  };
 }
+const perIpHour = limiter(5, HOUR);
+const perIpDay = limiter(20, 24 * HOUR);
+const everyone = limiter(100, HOUR);
+/** Faster than this from opening the form to sending it is a script, not a person. */
+const MIN_FILL_MS = 3000;
 
 const opt = (max: number) =>
   z
@@ -51,6 +62,8 @@ const Lead = z.object({
   pan: optionalPan,
   /** Hidden in the form; bots fill it. */
   website: z.string().optional(),
+  /** How long the form was open before sending (set by the website). */
+  elapsed_ms: z.number().int().nonnegative().optional(),
 });
 
 export const publicRoutes: FastifyPluginAsync<{ contactEmail: string; contactPhone: string }> = async (app, { contactEmail, contactPhone }) => {
@@ -65,8 +78,16 @@ export const publicRoutes: FastifyPluginAsync<{ contactEmail: string; contactPho
     const pan = panFromGstin(parsed);
     if (pan.issue) throw badRequest("Request is not valid.", { fields: [pan.issue] });
     const body = pan.value;
-    if (!allow(req.ip)) throw new ApiError(429, "TOO_MANY", "Too many sign-ups from this connection. Please try again in an hour.");
-    await withTx(async (tx) => {
+    if (body.elapsed_ms !== undefined && body.elapsed_ms < MIN_FILL_MS) return reply.status(201).send({ ok: true });
+    if (!perIpHour(req.ip) || !perIpDay(req.ip)) throw new ApiError(429, "TOO_MANY", "Too many sign-ups from this connection. Please try again in an hour.");
+    if (!everyone("all")) throw new ApiError(429, "TOO_MANY", "We are getting a lot of sign-ups right now. Please try again in an hour.");
+    const stored = await withTx(async (tx) => {
+      // The same phone already has an open sign-up of this kind: keep the first, store nothing new.
+      const open = await tx.query(
+        `SELECT 1 FROM leads WHERE phone = $1 AND kind = $2 AND status IN ('new', 'contacted') AND created_at > now() - interval '30 days'`,
+        [body.phone, body.kind],
+      );
+      if (open.rowCount) return false;
       const id = (
         await tx.query<{ id: string }>(
           `INSERT INTO leads (kind, name, business, phone, email, city, message, ip, alt_phone, address_line, pincode, gstin, pan)
@@ -75,7 +96,9 @@ export const publicRoutes: FastifyPluginAsync<{ contactEmail: string; contactPho
         )
       ).rows[0]!.id;
       await writeAudit(tx, { tenant_id: null, actor_type: "system", actor_id: null, action: "lead.created", entity_type: "lead", entity_id: id, details: { kind: body.kind } });
+      return true;
     });
+    if (!stored) req.log.info({ kind: body.kind }, "duplicate sign-up not stored");
     return reply.status(201).send({ ok: true });
   });
 };

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import QRCode from "qrcode";
 import { api, ApiError, dashboardOrigin, errorText, type Admin, type DealerDetail, type DealerRow, type Invite, type MeResp } from "./api";
 import { AddDealerForm, BusinessDetails, Leads, useLeads, type Lead } from "./DealerDetails";
+import { AiUse, useAiUsage } from "./AiUse";
 import { ThemeSwitch } from "./theme";
 import { t, LanguageSelect, tk, locale } from "@fmcg/i18n";
 
@@ -193,6 +194,8 @@ function Shell({ admin }: { admin: Admin }) {
   const list = useQuery({ queryKey: ["dealers"], queryFn: () => api<{ dealers: DealerRow[] }>("/dealers") });
   const leads = useLeads();
   const newLeads = (leads.data?.leads ?? []).filter((l) => l.status === "new").length;
+  const ai = useAiUsage();
+  const aiWarnings = (ai.data?.alerts ?? []).filter((a) => !a.seen_at).length;
   // The sign-up being turned into a dealer (pre-fills the Add dealer form).
   const [leadFor, setLeadFor] = useState<Lead | undefined>(undefined);
   useEffect(() => {
@@ -211,10 +214,13 @@ function Shell({ admin }: { admin: Admin }) {
           <span className="brand-text">{t("OrderLion admin")}</span>
         </button>
         <nav className="admin-nav">
-          <button aria-current={section !== "leads" ? "page" : undefined} onClick={() => go("/")}>
+          <button aria-current={section !== "leads" && section !== "ai" ? "page" : undefined} onClick={() => go("/")}>
             {t("Dealers")}</button>
           <button aria-current={section === "leads" ? "page" : undefined} onClick={() => go("/leads")}>
             {t("Sign-ups")}{" "}{newLeads > 0 && <span className="nav-count">{newLeads}</span>}
+          </button>
+          <button aria-current={section === "ai" ? "page" : undefined} onClick={() => go("/ai")}>
+            {t("AI use")}{" "}{aiWarnings > 0 && <span className="nav-count">{aiWarnings}</span>}
           </button>
         </nav>
         <span className="grow" />
@@ -228,11 +234,13 @@ function Shell({ admin }: { admin: Admin }) {
         <section className="list-pane">
           <DealerList rows={list.data?.dealers} loading={list.isPending} error={list.error} current={section === "d" ? id : undefined} />
         </section>
-        <section className={`detail-pane ${section === "new" || section === "d" || section === "leads" ? "open" : ""}`}>
+        <section className={`detail-pane ${section === "new" || section === "d" || section === "leads" || section === "ai" ? "open" : ""}`}>
           {section === "new" ? (
             <AddDealer key={leadFor?.id ?? "new"} lead={leadFor} />
           ) : section === "d" && id ? (
             <DealerPanel key={id} id={id} />
+          ) : section === "ai" ? (
+            <AiUse title={<PaneTitle title={t("AI use")} />} />
           ) : section === "leads" ? (
             <Leads
               title={<PaneTitle title={t("Website sign-ups")} />}

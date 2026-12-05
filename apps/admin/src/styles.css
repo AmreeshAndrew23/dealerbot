@@ -376,3 +376,18 @@ html:not([lang="en"]) .seg button { white-space: nowrap; }
 
 /* iPhone Safari zooms the page when a field under 16px is tapped (4 Dec 2026). */
 @media (max-width: 700px) { input, select, textarea, .lang-select { font-size: 16px; } }
+
+/* AI use (guardrails, 5 Dec 2026) */
+.ai-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 10px; }
+.ai-meter { border: 1.5px solid var(--rule); border-radius: 6px; padding: 12px 14px; background: var(--paper); display: grid; gap: 8px; }
+.ai-meter-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.ai-meter-top span { font-family: var(--f-mono); }
+.ai-bar { height: 10px; border-radius: 99px; background: var(--paper-2); overflow: hidden; }
+.ai-bar span { display: block; height: 100%; background: var(--ok); }
+.ai-meter.warn .ai-bar span { background: var(--yellow); }
+.ai-meter.full .ai-bar span { background: var(--red); }
+.ai-meter small { color: var(--muted); }
+.ai-h { margin: 22px 0 8px; font: 800 18px/1.1 var(--f-cond); text-transform: uppercase; letter-spacing: 0.03em; }
+.ai-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.ai-table th, .ai-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.ai-table td:not(:first-child), .ai-table th:not(:first-child) { text-align: right; font-family: var(--f-mono); }

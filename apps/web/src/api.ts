@@ -62,7 +62,7 @@ export interface ConversationSummary {
   attention_at: string | null;
 }
 
-export type AttentionReason = "question" | "cancel_request" | "handoff" | "missed_message";
+export type AttentionReason = "question" | "cancel_request" | "handoff" | "missed_message" | "misuse" | "ai_limit";
 
 /** The retailer's unconfirmed items held by the assistant. */
 export interface PendingDraft {
@@ -87,6 +87,9 @@ export interface ConversationDetail {
   needs_attention: AttentionReason | null;
   attention_at: string | null;
   draft: PendingDraft | null;
+  retailer_id: string | null;
+  /** Set while the shop's chat is paused for misuse (guardrails). */
+  chat_paused_until: string | null;
 }
 
 export interface ThreadItem {

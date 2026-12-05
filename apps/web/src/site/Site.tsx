@@ -1,13 +1,14 @@
 // The public OrderLion website: home, about, contact / join, privacy, terms. Shown at the main
 // address to visitors; signed-in staff are sent on to their dashboard. Wording describes only what
 // the product really does today (no invented customers, prices or company details).
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useLocation, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, type Me } from "../api";
 import { meQuery } from "../auth";
 import { Icon } from "../icons";
 import { t, LanguageSelect, tk, tn } from "@fmcg/i18n";
+import { DeskScene, HeroScene, LanguageStrip, Reveal, ShopScene, useReveal } from "./Motion";
 import "./site.css";
 
 /** The shop (retailer) app: its own dev server locally, /shop/ when deployed. */
@@ -108,8 +109,8 @@ function SiteLayout({ children }: { children: ReactNode }) {
 
 /** "/": the website for visitors, the dashboard for signed-in staff. */
 export function Landing() {
+  // The website shows at once; a signed-in staff member is sent on when the check comes back.
   const me = useQuery({ ...meQuery(), retry: false });
-  if (me.isPending) return <div className="site-loading" />;
   const m = me.data as Me | undefined;
   if (m) return <Navigate to={m.permissions.includes("orders.view") ? "/today" : "/conversations"} replace />;
   return <HomePage />;
@@ -134,8 +135,8 @@ const SHOP_POINTS: Array<[string, string, string]> = [
 function Points({ items }: { items: Array<[string, string, string]> }) {
   return (
     <ul className={`site-points${items.length === 4 ? " four" : ""}`}>
-      {items.map(([icon, title, text]) => (
-        <li key={title}>
+      {items.map(([icon, title, text], i) => (
+        <li key={title} data-reveal="" style={{ ["--d" as string]: `${i * 80}ms` }}>
           <span className="site-point-icon" aria-hidden="true">
             <Icon name={icon} size={20} />
           </span>
@@ -149,11 +150,14 @@ function Points({ items }: { items: Array<[string, string, string]> }) {
 
 function HomePage() {
   const loc = useLocation();
+  const page = useRef<HTMLDivElement>(null);
+  useReveal(page);
   useEffect(() => {
     if (loc.hash) document.getElementById(loc.hash.slice(1))?.scrollIntoView();
   }, [loc.hash]);
   return (
     <SiteLayout>
+      <div ref={page}>
       <section className="site-hero">
         <div className="site-wrap site-hero-grid">
           <div>
@@ -173,7 +177,7 @@ function HomePage() {
               தமிழில் பேசி ஆர்டர் செய்யுங்கள்.
             </p>
           </div>
-          <HeroCard />
+          <HeroScene />
         </div>
       </section>
       <div className="site-shelf" aria-hidden="true">
@@ -198,19 +202,19 @@ function HomePage() {
         <div className="site-wrap">
           <h2 className="site-h2">{t("How it works")}</h2>
           <ol className="site-steps">
-            <li>
+            <li data-reveal="" style={{ ["--d" as string]: "0ms" }}>
               <strong>{t("The shop orders")}</strong>
               <span>{t("In the OrderLion app: by chat, by voice or from your price list. No setup for the shop beyond a code.")}</span>
             </li>
-            <li>
+            <li data-reveal="" style={{ ["--d" as string]: "110ms" }}>
               <strong>{t("OrderLion checks it")}</strong>
               <span>{t("Matches every product and pack to your catalogue, shows the shop a summary, and waits for their YES.")}</span>
             </li>
-            <li>
+            <li data-reveal="" style={{ ["--d" as string]: "220ms" }}>
               <strong>{t("It lands in your queue")}</strong>
               <span>{t("Live, oldest first, with a timer on every order so nothing waits too long.")}</span>
             </li>
-            <li>
+            <li data-reveal="" style={{ ["--d" as string]: "330ms" }}>
               <strong>{t("Your staff accept it")}</strong>
               <span>{t("Everyone sees who is on which order. The shop sees the result straight away.")}</span>
             </li>
@@ -221,7 +225,12 @@ function HomePage() {
       <section className="site-section alt" id="dealers">
         <div className="site-wrap">
           <p className="site-eyebrow">{t("For dealers")}</p>
-          <h2 className="site-h2">{t("Less phone time. Fewer wrong orders.")}</h2>
+          <div className="site-split">
+            <h2 className="site-h2">{t("Less phone time. Fewer wrong orders.")}</h2>
+            <Reveal className="site-split-media">
+              <DeskScene />
+            </Reveal>
+          </div>
           <Points items={DEALER_POINTS} />
         </div>
       </section>
@@ -229,14 +238,34 @@ function HomePage() {
       <section className="site-section" id="shops">
         <div className="site-wrap">
           <p className="site-eyebrow">{t("For shops")}</p>
-          <h2 className="site-h2">{t("Order from all your dealers in one place.")}</h2>
-          <Points items={SHOP_POINTS} />
+          <div className="site-split rev">
+            <div>
+              <h2 className="site-h2">{t("Order from all your dealers in one place.")}</h2>
+              <Points items={SHOP_POINTS} />
+            </div>
+            <Reveal className="site-split-media">
+              <ShopScene />
+            </Reveal>
+          </div>
           <p className="site-note">
             {t("Your dealer gives you an access code for your phone number. Already have one?")}{" "}
             <a href={SHOP_URL}>
               {t("Open the shop app")}{" "}<Icon name="chevron" size={14} />
             </a>
           </p>
+        </div>
+      </section>
+
+      <section className="site-section alt site-langs" id="languages">
+        <div className="site-wrap site-langs-row">
+          <Reveal>
+            <p className="site-eyebrow">{t("Five languages")}</p>
+            <h2 className="site-h2">{t("Speaks your shop's language.")}</h2>
+            <p className="site-lead">{t("Every screen, button and message in English, Tamil, Telugu, Hindi or Malayalam. Each person picks their own; the order reaches the dealer the same way.")}</p>
+          </Reveal>
+          <Reveal delay={120}>
+            <LanguageStrip />
+          </Reveal>
         </div>
       </section>
 
@@ -250,46 +279,8 @@ function HomePage() {
             {t("Talk to us")}</Link>
         </div>
       </section>
-    </SiteLayout>
-  );
-}
-
-/** A small, static picture of an order slip (no real data). */
-function HeroCard() {
-  return (
-    <div className="site-slip" aria-hidden="true">
-      <div className="site-slip-h">
-        <b>{t("Your shop")}</b>
-        <span>{t("No. 1042")}</span>
       </div>
-      <table>
-        <tbody>
-          {[
-            [t("Biscuits Rs10"), t("×2 case"), "₹2,476"],
-            [t("Rusk 200g"), t("×1 case"), "₹1,204"],
-            [t("Tea 250g"), "×4", "₹516"],
-            [t("Atta 10kg"), "×2", "₹990"],
-          ].map(([n, q, a]) => (
-            <tr key={n}>
-              <td>{n}</td>
-              <td>{q}</td>
-              <td>{a}</td>
-            </tr>
-          ))}
-          <tr className="tot">
-            <td>{t("Total")}</td>
-            <td />
-            <td>₹5,186</td>
-          </tr>
-        </tbody>
-      </table>
-      <span className="site-slip-chip">
-        {t("Accepted in")}<b>6:12</b>
-      </span>
-      <span className="site-stamp">
-        {t("Accepted")}<small>{t("by your team")}</small>
-      </span>
-    </div>
+    </SiteLayout>
   );
 }
 
@@ -398,6 +389,8 @@ function JoinForm() {
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setKind(params.get("as") === "shop" ? "shop" : "dealer"), [params]);
+  // Sent with the form: a person needs a few seconds to fill it in, a script does not.
+  const [openedAt] = useState(() => Date.now());
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -405,7 +398,7 @@ function JoinForm() {
     setError(null);
     try {
       // A shop is not asked for PAN; anything typed there before switching is not sent.
-      await api("/v1/public/leads", { method: "POST", body: { kind, ...f, pan: kind === "dealer" ? f.pan : "" } });
+      await api("/v1/public/leads", { method: "POST", body: { kind, ...f, pan: kind === "dealer" ? f.pan : "", elapsed_ms: Date.now() - openedAt } });
       setState("done");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("Could not send. Check your internet and try again."));

@@ -7,6 +7,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { getPool, withTx, writeAudit, type Tx } from "@fmcg/db";
 import { verifyPassword } from "../auth/password";
+import type { AiLimits } from "../lib/ai-guard";
 import { ADMIN_COOKIE, createAdminSession, destroyAdminSession, loadAdmin, requireAdmin, type AdminSession } from "../auth/admin-sessions";
 import { newTotpSecret, otpauthUri, verifyTotp } from "../auth/totp";
 import { newToken, sha256 } from "../auth/sessions";
@@ -100,7 +101,7 @@ async function dealerDetail(id: string) {
   return { ...t, weekly_orders: weeks.rows, staff: staff.rows, invitations: invites.rows };
 }
 
-export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async (app, { secureCookie }) => {
+export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean; aiLimits?: Record<"chat" | "voice", AiLimits> }> = async (app, { secureCookie, aiLimits }) => {
   const throttleKey = (req: FastifyRequest, email: string) => `${email.toLowerCase()}|${req.ip}`;
 
   app.post("/v1/admin/login", async (req, reply) => {
@@ -361,5 +362,45 @@ export const adminRoutes: FastifyPluginAsync<{ secureCookie: boolean }> = async 
       return row;
     });
     return r;
+  });
+
+  // ---- AI use and warnings (guardrails, 5 Dec 2026) ------------------------------------------
+  app.get("/v1/admin/ai-usage", async (req) => {
+    await requireAdmin(req);
+    const day = `(now() AT TIME ZONE 'Asia/Kolkata')::date`;
+    const pool = getPool();
+    const [totals, dealers, alerts, paused] = await Promise.all([
+      pool.query(`SELECT kind, calls, refused FROM ai_usage WHERE day = ${day} AND scope = 'all'`),
+      pool.query(
+        `SELECT t.id, t.name,
+                COALESCE(sum(u.calls) FILTER (WHERE u.kind = 'chat'), 0)::int AS chat,
+                COALESCE(sum(u.calls) FILTER (WHERE u.kind = 'voice'), 0)::int AS voice,
+                COALESCE(sum(u.refused), 0)::int AS refused
+           FROM ai_usage u JOIN tenants t ON u.scope = 't:' || t.id::text
+          WHERE u.day = ${day}
+          GROUP BY t.id, t.name ORDER BY sum(u.calls) DESC LIMIT 20`,
+      ),
+      pool.query(
+        `SELECT a.id, a.day, a.kind, a.scope, a.usage_kind, a.detail, a.created_at, a.seen_at, t.name AS dealer_name
+           FROM ai_alerts a LEFT JOIN tenants t ON a.scope = 't:' || t.id::text
+          WHERE a.day > ${day} - 30 ORDER BY a.created_at DESC LIMIT 100`,
+      ),
+      pool.query(`SELECT count(*)::int AS n FROM retailers WHERE chat_paused_until > now()`),
+    ]);
+    const one = (k: string) => totals.rows.find((r) => r.kind === k) ?? { calls: 0, refused: 0 };
+    return {
+      limits: aiLimits ?? null,
+      today: { chat: one("chat"), voice: one("voice") },
+      dealers: dealers.rows,
+      alerts: alerts.rows,
+      paused_shops: paused.rows[0]?.n ?? 0,
+    };
+  });
+
+  app.post("/v1/admin/ai-alerts/:id/seen", async (req) => {
+    await requireAdmin(req);
+    const { id } = parse(Id, req.params);
+    const r = await getPool().query(`UPDATE ai_alerts SET seen_at = now() WHERE id = $1 AND seen_at IS NULL RETURNING id`, [id]);
+    return { ok: true, changed: r.rowCount };
   });
 };

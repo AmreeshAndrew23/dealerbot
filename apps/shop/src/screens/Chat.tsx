@@ -33,6 +33,8 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
   const [heard, setHeard] = useState(false);
   // "Change" on an order card: a hint above the box says how to change it.
   const [changing, setChanging] = useState(false);
+  // Why a message was refused (chat paused, too many messages): shown above the box.
+  const [refusal, setRefusal] = useState<string | null>(null);
   const micOk = canRecord();
   const voice = useRecorder(async (audio) => {
     try {
@@ -59,9 +61,11 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
       await api(`/dealers/${dealer.id}/messages`, { method: "POST", body: { text: p.text, client_id: p.client_id, lang: chosenLang() ?? undefined } });
       await qc.invalidateQueries({ queryKey: key });
       setPending((list) => list.filter((x) => x.client_id !== p.client_id));
+      setRefusal(null);
       void qc.invalidateQueries({ queryKey: ["orders"] });
       void qc.invalidateQueries({ queryKey: ["me"] });
-    } catch {
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 423 || e.status === 429)) setRefusal(e.message);
       setPending((list) => list.map((x) => (x.client_id === p.client_id ? { ...x, failed: true } : x)));
     } finally {
       setWaiting((n) => n - 1);
@@ -204,6 +208,11 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
         <div className="voice-note">
           {t("Type or say the change, for example “remove Bourbon” or “3 box Good Day”.")}<button className="retry" onClick={() => setChanging(false)}>
             {t("OK")}</button>
+        </div>
+      )}
+      {refusal && (
+        <div className="voice-note" role="alert">
+          {refusal}
         </div>
       )}
       {voice.state.kind === "recording" || voice.state.kind === "working" ? (

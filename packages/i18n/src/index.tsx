@@ -34,6 +34,16 @@ const LOADERS: Record<Exclude<Lang, "en">, () => Promise<{ default: Record<strin
 
 let current: { lang: Lang; dict: Record<string, string> } = { lang: "en", dict: {} };
 
+/** Every language's wording of some texts at once (the website's language strip). */
+export async function inEveryLang(texts: string[]): Promise<Array<{ lang: Lang; native: string; text: Record<string, string> }>> {
+  return Promise.all(
+    LANGS.map(async (l) => {
+      const dict = l.code === "en" ? {} : (await LOADERS[l.code]()).default;
+      return { lang: l.code, native: l.native, text: Object.fromEntries(texts.map((x) => [x, dict[x] || x])) };
+    }),
+  );
+}
+
 const fill = (text: string, vars?: Vars) =>
   vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => (vars[k] === undefined || vars[k] === null ? m : String(vars[k]))) : text;
 
