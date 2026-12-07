@@ -1,4 +1,4 @@
-import { Link, NavLink, Navigate, Route, Routes, useMatch, useNavigate } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Me } from "./api";
 import { RequireAuth, useMe } from "./auth";
@@ -9,9 +9,9 @@ import { ComingSoon } from "./pages/ComingSoon";
 import { Icon } from "./icons";
 import { ThemeSwitch } from "./theme";
 import { LiveProvider, faceColour, firstInitial, useLive, usePresence, type OrderStats } from "./live";
-import { AboutPage, ContactPage, JoinPage, Landing, PrivacyPage, TermsPage } from "./site/Site";
+import { AboutPage, ContactPage, JoinPage, Landing, NotFoundPage, PrivacyPage, TermsPage } from "./site/Site";
 import { t, LanguageSelect, tk } from "@fmcg/i18n";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 
 // Dashboard pages load only after sign-in, so website visitors never download them.
 const ConversationsPage = lazy(() => import("./pages/Conversations").then((m) => ({ default: m.ConversationsPage })));
@@ -218,6 +218,12 @@ function Home() {
 }
 
 export function App() {
+  // Sign-in and dashboard pages have the plain app name in the tab (website pages set their own).
+  const path = useLocation().pathname;
+  const first = path.split("/")[1] ?? "";
+  useEffect(() => {
+    if (DASHBOARD_SEGMENTS.includes(first) || ["login", "accept-invite", "forgot-password", "reset-password"].includes(first)) document.title = "OrderLion";
+  }, [first]);
   return (
     <Routes>
       {/* The public website: visitors see it, signed-in staff are sent to their dashboard from "/". */}
@@ -231,14 +237,21 @@ export function App() {
       <Route path="/accept-invite" element={<AcceptInvitePage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route
-        path="/*"
-        element={
-          <RequireAuth>
-            <Shell />
-          </RequireAuth>
-        }
-      />
+      <Route path="/*" element={<DashboardOrMissing />} />
     </Routes>
+  );
+}
+
+/** First path segments of the signed-in dashboard (keep in step with APP_SEGMENTS in apps/api/src/site-seo.ts). */
+const DASHBOARD_SEGMENTS = ["today", "conversations", "staff", "more", "orders", "catalogue", "retailers", "integration"];
+
+/** A dashboard page asks for sign-in; any other address is the website's "page not found". */
+function DashboardOrMissing() {
+  const first = useLocation().pathname.split("/")[1] ?? "";
+  if (!DASHBOARD_SEGMENTS.includes(first)) return <NotFoundPage />;
+  return (
+    <RequireAuth>
+      <Shell />
+    </RequireAuth>
   );
 }

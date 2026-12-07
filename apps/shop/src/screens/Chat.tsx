@@ -123,7 +123,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
           <div className="welcome">
             <h2>{t("Vanakkam")}{dealer.contact_name ? `, ${dealer.contact_name}` : ""} 🙏</h2>
             <p>
-              {t("Type your order the way you would say it, in English, Tamil, Telugu, Hindi or Malayalam. For example:")}{" "}<em>{t("2 box Good Day, 1 case Marie Gold")}</em>.
+              {t("Type your order the way you would say it, in English, Tamil, Telugu, Hindi or Malayalam. For example:")}{" "}<em>{t("2 box Butter Cookies, 1 case Premium Rusk")}</em>.
               {micOk ? t(" Or tap the microphone and say it.") : ""} {" "}{t("Or pick items from the price list.")}</p>
             {micOk && (
               <button className="big-mic" onClick={() => void voice.start()}>
@@ -206,7 +206,7 @@ export function ChatView({ dealer, prefill }: { dealer: Dealer; prefill: string 
       {heard && text.trim() && voice.state.kind === "idle" && <div className="voice-note">{t("Check the words we heard, fix any mistakes, then send.")}</div>}
       {changing && !heard && voice.state.kind === "idle" && (
         <div className="voice-note">
-          {t("Type or say the change, for example “remove Bourbon” or “3 box Good Day”.")}<button className="retry" onClick={() => setChanging(false)}>
+          {t("Type or say the change, for example “remove Premium Rusk” or “3 box Butter Cookies”.")}<button className="retry" onClick={() => setChanging(false)}>
             {t("OK")}</button>
         </div>
       )}

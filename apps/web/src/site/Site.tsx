@@ -7,8 +7,10 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, type Me } from "../api";
 import { meQuery } from "../auth";
 import { Icon } from "../icons";
-import { t, LanguageSelect, tk, tn } from "@fmcg/i18n";
-import { DeskScene, HeroScene, LanguageStrip, Reveal, ShopScene, useReveal } from "./Motion";
+import { t, LanguageSelect, tk, tn, useLang } from "@fmcg/i18n";
+import { Reveal, useReveal } from "./Motion";
+import { FilmSection, Laptop, Phone, shot } from "./Showcase";
+import { ParticleStory } from "./ParticleStory";
 import "./site.css";
 
 /** The shop (retailer) app: its own dev server locally, /shop/ when deployed. */
@@ -33,7 +35,15 @@ function Logo() {
   );
 }
 
-function SiteLayout({ children }: { children: ReactNode }) {
+/** The browser tab title for a website page (search engines get theirs from the server: apps/api/src/site-seo.ts). */
+function useTitle(title?: string) {
+  useEffect(() => {
+    document.title = !title ? "OrderLion" : title.includes("OrderLion") ? title : `${title} · OrderLion`;
+  }, [title]);
+}
+
+/** Every page of the website shares the dark navy look of the home page. */
+function SiteLayout({ children }: { children: ReactNode; dark?: boolean }) {
   const info = useInfo().data;
   const [open, setOpen] = useState(false);
   const loc = useLocation();
@@ -42,7 +52,7 @@ function SiteLayout({ children }: { children: ReactNode }) {
     window.scrollTo(0, 0);
   }, [loc.pathname]);
   return (
-    <div className="site">
+    <div className="site site-dark">
       <header className="site-head">
         <div className="site-wrap site-head-row">
           <Logo />
@@ -148,103 +158,70 @@ function Points({ items }: { items: Array<[string, string, string]> }) {
   );
 }
 
+function DealerScreens() {
+  const { lang } = useLang();
+  return (
+    <div className="sx-shots dealer">
+      <Laptop src={shot("desk-queue", lang)} alt={t("The dealer's live order queue, oldest first, each order with a timer")} />
+    </div>
+  );
+}
+
+function ShopScreens() {
+  const { lang } = useLang();
+  return (
+    <div className="sx-shots shop">
+      <Phone src={shot("prices", lang)} alt={t("The shop's price list with their own rates and margin")} className="back" />
+      <Phone src={shot("orders", lang)} alt={t("The shop's orders, each with its status")} className="front" />
+    </div>
+  );
+}
+
 function HomePage() {
   const loc = useLocation();
   const page = useRef<HTMLDivElement>(null);
   useReveal(page);
+  useTitle();
   useEffect(() => {
     if (loc.hash) document.getElementById(loc.hash.slice(1))?.scrollIntoView();
   }, [loc.hash]);
   return (
-    <SiteLayout>
-      <div ref={page}>
-      <section className="site-hero">
-        <div className="site-wrap site-hero-grid">
-          <div>
-            <p className="site-eyebrow">
-              <span className="site-live">{t("Live")}</span> {" "}{t("For FMCG distributors and kirana shops")}</p>
-            <h1>
-              {t("Your order book,")}{" "}<mark>{t("live on every")}</mark> {" "}{t("shop's phone.")}</h1>
-            <p className="site-lead">
-              {t("Shops order in English, Tamil, Telugu, Hindi or Malayalam: typed, spoken or picked from your price list. OrderLion checks every line against your rates and stock and drops the order into a live queue, with a timer on each one, for your staff to accept.")}</p>
-            <div className="site-ctas">
-              <Link to="/join?as=dealer" className="site-btn big hot">
-                {t("Join as a dealer")}</Link>
-              <Link to="/join?as=shop" className="site-btn big ghost">
-                {t("I run a shop")}</Link>
-            </div>
-            <p className="site-ta" lang="ta">
-              தமிழில் பேசி ஆர்டர் செய்யுங்கள்.
-            </p>
-          </div>
-          <HeroScene />
-        </div>
-      </section>
-      <div className="site-shelf" aria-hidden="true">
-        <div className="site-wrap site-shelf-row">
-          {[t("₹495 Atta 10kg"), t("₹157 Sunflower oil 1L"), t("New rate ₹30 Biscuits 250g"), t("₹32 Dishwash bar"), t("₹18 Salt 1kg"), t("₹10 Shampoo sachet")].map((tv) => (
-            <span key={tv} className={`site-tag${tv.startsWith("New") ? " red" : ""}`}>
-              {tv}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="site-ticker" aria-hidden="true">
-        <span className="site-ticker-tag">{t("Example")}</span>
-        <div className="site-ticker-move">
-          <span>
-            <b>9:51</b>{t("A shop sent ₹7,480")}{" "}<b>9:50</b>{t("A shop sent ₹4,120")}{" "}<b>9:44</b>{t("A shop changed oil to 24")}{" "}<b>9:40</b>
-            <em>{t("Accepted")}</em> ₹9,760 <b>9:31</b>{t("A shop sent ₹6,215")}{" "}<b>9:12</b>{t("A shop sent ₹31,900")}</span>
-        </div>
-      </div>
+    <SiteLayout dark>
+      <div ref={page} className="ps-page">
+      <ParticleStory />
 
-      <section className="site-section" id="how">
+      <section className="ps-sec" id="film">
         <div className="site-wrap">
-          <h2 className="site-h2">{t("How it works")}</h2>
-          <ol className="site-steps">
-            <li data-reveal="" style={{ ["--d" as string]: "0ms" }}>
-              <strong>{t("The shop orders")}</strong>
-              <span>{t("In the OrderLion app: by chat, by voice or from your price list. No setup for the shop beyond a code.")}</span>
-            </li>
-            <li data-reveal="" style={{ ["--d" as string]: "110ms" }}>
-              <strong>{t("OrderLion checks it")}</strong>
-              <span>{t("Matches every product and pack to your catalogue, shows the shop a summary, and waits for their YES.")}</span>
-            </li>
-            <li data-reveal="" style={{ ["--d" as string]: "220ms" }}>
-              <strong>{t("It lands in your queue")}</strong>
-              <span>{t("Live, oldest first, with a timer on every order so nothing waits too long.")}</span>
-            </li>
-            <li data-reveal="" style={{ ["--d" as string]: "330ms" }}>
-              <strong>{t("Your staff accept it")}</strong>
-              <span>{t("Everyone sees who is on which order. The shop sees the result straight away.")}</span>
-            </li>
-          </ol>
+          <p className="ps-k">{t("The film")}</p>
+          <h2 className="ps-h2">{t("See it work,")} <em>{t("start to finish.")}</em></h2>
+          <p className="ps-lead">{t("Real orders, start to finish: shops tap, speak and type their orders, and the dealer's desk accepts them.")}</p>
+          <FilmSection />
         </div>
       </section>
 
-      <section className="site-section alt" id="dealers">
+      <section className="ps-sec" id="dealers">
         <div className="site-wrap">
-          <p className="site-eyebrow">{t("For dealers")}</p>
+          <p className="ps-k">{t("For dealers")}</p>
           <div className="site-split">
-            <h2 className="site-h2">{t("Less phone time. Fewer wrong orders.")}</h2>
+            <h2 className="ps-h2">{t("Less phone time.")} <em>{t("Fewer wrong orders.")}</em></h2>
             <Reveal className="site-split-media">
-              <DeskScene />
+              <DealerScreens />
             </Reveal>
           </div>
           <Points items={DEALER_POINTS} />
         </div>
       </section>
 
-      <section className="site-section" id="shops">
+      <section className="ps-sec" id="shops">
         <div className="site-wrap">
-          <p className="site-eyebrow">{t("For shops")}</p>
+          <p className="ps-k">{t("For shops")}</p>
           <div className="site-split rev">
             <div>
-              <h2 className="site-h2">{t("Order from all your dealers in one place.")}</h2>
+              <h2 className="ps-h2">{t("Order from all your dealers")} <em>{t("in one place.")}</em></h2>
               <Points items={SHOP_POINTS} />
             </div>
             <Reveal className="site-split-media">
-              <ShopScene />
+              <ShopScreens />
             </Reveal>
           </div>
           <p className="site-note">
@@ -256,27 +233,18 @@ function HomePage() {
         </div>
       </section>
 
-      <section className="site-section alt site-langs" id="languages">
-        <div className="site-wrap site-langs-row">
-          <Reveal>
-            <p className="site-eyebrow">{t("Five languages")}</p>
-            <h2 className="site-h2">{t("Speaks your shop's language.")}</h2>
-            <p className="site-lead">{t("Every screen, button and message in English, Tamil, Telugu, Hindi or Malayalam. Each person picks their own; the order reaches the dealer the same way.")}</p>
-          </Reveal>
-          <Reveal delay={120}>
-            <LanguageStrip />
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="site-band">
-        <div className="site-wrap site-band-row">
-          <div>
-            <h2>{t("Want OrderLion for your distribution business?")}</h2>
-            <p>{t("Tell us about your business. We set it up with your price list and shops, and talk about pricing.")}</p>
+      <section className="ps-final">
+        <div className="site-wrap" data-reveal="">
+          <h2 className="ps-h2">
+            {t("See your own price list")}{" "}<em>{t("in OrderLion.")}</em>
+          </h2>
+          <p className="ps-lead">{t("Send us your price list. We set up a demo desk with your products, so your team can try it on real orders before you decide.")}</p>
+          <div className="ps-row center">
+            <Link to="/join?as=dealer" className="ps-btn y">
+              {t("Book a demo")}</Link>
+            <Link to="/contact" className="ps-btn o">
+              {t("Talk to us")}</Link>
           </div>
-          <Link to="/join?as=dealer" className="site-btn big light">
-            {t("Talk to us")}</Link>
         </div>
       </section>
       </div>
@@ -285,6 +253,7 @@ function HomePage() {
 }
 
 function Page({ title, lead, wide, children }: { title: string; lead?: string; wide?: boolean; children: ReactNode }) {
+  useTitle(title);
   return (
     <SiteLayout>
       <section className="site-page">
@@ -295,6 +264,20 @@ function Page({ title, lead, wide, children }: { title: string; lead?: string; w
         </div>
       </section>
     </SiteLayout>
+  );
+}
+
+/** Any address that is not a page: a way back instead of a blank screen. */
+export function NotFoundPage() {
+  return (
+    <Page title={t("Page not found")} lead={t("This address is not a page on OrderLion. The link may be old or mistyped.")}>
+      <div className="ps-row">
+        <Link to="/" className="ps-btn y">
+          {t("Go to the home page")}</Link>
+        <Link to="/contact" className="ps-btn o">
+          {t("Contact us")}</Link>
+      </div>
+    </Page>
   );
 }
 

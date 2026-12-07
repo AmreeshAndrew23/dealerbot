@@ -788,3 +788,23 @@ html:not([lang="en"]) .seg button { white-space: nowrap; }
 
 /* iPhone Safari zooms the page when a field under 16px is tapped (4 Dec 2026). */
 @media (max-width: 700px) { input, select, textarea, .lang-select { font-size: 16px; } }
+
+/* Sign-in, password reset and invitation pages: the website's dark navy look (7 Dec 2026),
+   so stepping from the website to "Dealer sign in" feels like one product. The dashboard is unchanged. */
+.auth {
+  --paper: rgba(255, 255, 255, 0.04); --paper-2: #16204a; --ink: #e8ecfa; --ink-2: #c9d2f2; --muted: #a9b4dc; --faint: #7d89b8;
+  --rule: rgba(255, 255, 255, 0.12); --rule-strong: rgba(255, 255, 255, 0.16); --link: #ffd23f; --act: #ffd23f; --act-ink: #14214f;
+  min-height: 100vh; color: var(--ink);
+  background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(70, 100, 230, 0.22), transparent 70%), radial-gradient(ellipse 50% 40% at 50% 100%, rgba(255, 210, 63, 0.08), transparent 70%), #050a1e;
+}
+.auth .card { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; backdrop-filter: blur(10px); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.85); }
+.auth h1 { color: #fff; }
+.auth .input, .auth .select { background: rgba(5, 10, 30, 0.6); border-color: rgba(255, 255, 255, 0.18); color: #fff; border-radius: 8px; }
+.auth .input:focus { border-color: #ffd23f; box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.18); }
+.auth a { color: #ffd23f; }
+.auth .btn:not(.primary) { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+.auth .lang-select { background-color: rgba(255, 255, 255, 0.04); color: #fff; border-color: rgba(255, 255, 255, 0.18); }
+.auth select option { background: #0d1532; color: #fff; }
+.auth .error-text { color: #ff8a8a; }
+.auth-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 14px; color: #a9b4dc !important; font-size: 14px; text-decoration: none; }
+.auth-back:hover { color: #fff !important; }

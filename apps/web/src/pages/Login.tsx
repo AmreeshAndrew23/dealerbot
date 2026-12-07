@@ -26,6 +26,7 @@ export function LoginPage() {
   return (
     <div className="auth">
       <form className="card" onSubmit={submit}>
+        <Link to="/" className="auth-back">← {t("OrderLion website")}</Link>
         <LanguageSelect className="lang-select login-lang" id="login-language" />
         <span className="brand-mark" style={{ width: 36, height: 36, borderRadius: 9, display: "grid", placeItems: "center" }}>
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />

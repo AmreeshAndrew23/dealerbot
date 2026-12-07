@@ -156,7 +156,7 @@ export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): 
       web: path.join(repoRoot, "apps/web/dist"),
       shop: path.join(repoRoot, "apps/shop/dist"),
       admin: path.join(repoRoot, "apps/admin/dist"),
-    });
+    }, deps.config.PUBLIC_URL);
   }
   return app;
 }

@@ -389,7 +389,7 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
       <div className="form-grid">
         <div className="field span-2">
           <label htmlFor="p-name">{t("Product name")}</label>
-          <input id="p-name" className="input" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Good Day Cashew Cookies Rs10")} />
+          <input id="p-name" className="input" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Cashew Cookies Rs10")} />
           <Err f="name" />
         </div>
         <div className="field">
@@ -491,7 +491,7 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
             style={{ maxHeight: "none", resize: "vertical" }}
             value={aliases}
             onChange={(e) => setAliases(e.target.value)}
-            placeholder={t("good day cashew\ngudday cashew\nகுட் டே முந்திரி")}
+            placeholder={t("cashew cookies\nkaju cookie\nமுந்திரி குக்கீஸ்")}
           />
           <span className="hint">{t("One per line. Spellings in English letters or in Tamil, Telugu, Hindi or Malayalam help the assistant understand orders.")}</span>
           <Err f="aliases" />
@@ -977,7 +977,7 @@ function StockPanel({ product, onClose, onSaved }: { product: Product; onClose: 
           </label>
           <label className="field" style={{ margin: 0, flex: "2 1 200px" }}>
             <span>{t("Note (optional)")}</span>
-            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={mode === "add" ? t("e.g. Invoice 4521 from Britannia") : t("e.g. Shelf count 12 Nov")} />
+            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={mode === "add" ? t("e.g. Invoice 4521 from the company") : t("e.g. Shelf count 12 Nov")} />
           </label>
         </div>
         {valid && (
