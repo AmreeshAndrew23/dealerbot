@@ -1,4 +1,4 @@
-/* Public OrderLion website — "Bill Book + Shelf" (1 Dec 2026). Uses the dashboard's tokens (light + dark). */
+/* Public OrderHippo website — "Bill Book + Shelf" (1 Dec 2026). Uses the dashboard's tokens (light + dark). */
 .site { min-height: 100%; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 1.55; }
 .site main { flex: 1; }
 .site-loading { min-height: 100vh; background: var(--desk); }

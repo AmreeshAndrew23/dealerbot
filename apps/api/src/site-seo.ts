@@ -12,29 +12,29 @@ export interface SitePage {
 export const SITE_PAGES: SitePage[] = [
   {
     path: "/",
-    title: "OrderLion: order taking for FMCG distributors and kirana shops",
+    title: "OrderHippo: order taking for FMCG distributors and kirana shops",
     description:
-      "Shops tap, speak or type their orders in English, Tamil, Telugu, Hindi or Malayalam. OrderLion matches every line to the dealer's own price list, and the dealer's desk accepts it in one click.",
+      "Shops tap, speak or type their orders in English, Tamil, Telugu, Hindi or Malayalam. OrderHippo matches every line to the dealer's own price list, and the dealer's desk accepts it in one click.",
   },
   {
     path: "/about",
-    title: "About OrderLion",
+    title: "About OrderHippo",
     description:
-      "We build ordering software for the distributors who keep India's kirana shops stocked, and for the shops themselves. OrderLion never guesses: when it is unsure, it asks.",
+      "We build ordering software for the distributors who keep India's kirana shops stocked, and for the shops themselves. OrderHippo never guesses: when it is unsure, it asks.",
   },
   {
     path: "/contact",
-    title: "Contact OrderLion",
+    title: "Contact OrderHippo",
     description: "Questions, a demo, or pricing for your business: send us your details and we will call or WhatsApp you back.",
   },
   {
     path: "/join",
-    title: "Book a demo of OrderLion",
+    title: "Book a demo of OrderHippo",
     description:
-      "Send us your price list and we set up a demo desk with your products, so your team can try OrderLion on real orders before you decide.",
+      "Send us your price list and we set up a demo desk with your products, so your team can try OrderHippo on real orders before you decide.",
   },
-  { path: "/privacy", title: "Privacy notice · OrderLion", description: "How OrderLion collects, uses and protects the data of dealers, their staff and their shops." },
-  { path: "/terms", title: "Terms of use · OrderLion", description: "The terms for using the OrderLion website, dealer dashboard and shop app." },
+  { path: "/privacy", title: "Privacy notice · OrderHippo", description: "How OrderHippo collects, uses and protects the data of dealers, their staff and their shops." },
+  { path: "/terms", title: "Terms of use · OrderHippo", description: "The terms for using the OrderHippo website, dealer dashboard and shop app." },
 ];
 
 /** First path segments that belong to the signed-in dashboard or sign-in pages (keep in step with apps/web/src/App.tsx). */
@@ -78,7 +78,7 @@ export function headFor(html: string, kind: PageKind, baseUrl: string): string {
       `<meta name="description" content="${esc(page.description)}" />`,
       `<link rel="canonical" href="${esc(url)}" />`,
       `<meta property="og:type" content="website" />`,
-      `<meta property="og:site_name" content="OrderLion" />`,
+      `<meta property="og:site_name" content="OrderHippo" />`,
       `<meta property="og:locale" content="en_IN" />`,
       `<meta property="og:title" content="${esc(page.title)}" />`,
       `<meta property="og:description" content="${esc(page.description)}" />`,
@@ -87,17 +87,17 @@ export function headFor(html: string, kind: PageKind, baseUrl: string): string {
       `<meta property="og:image:width" content="1200" />`,
       `<meta property="og:image:height" content="630" />`,
       `<meta property="og:image:type" content="image/jpeg" />`,
-      `<meta property="og:image:alt" content="OrderLion: an order checked on the shop's phone and accepted on the dealer's desk" />`,
+      `<meta property="og:image:alt" content="OrderHippo: an order checked on the shop's phone and accepted on the dealer's desk" />`,
       `<meta name="twitter:card" content="summary_large_image" />`,
     ].join("\n    ");
     if (page.path === "/") {
       const ld = {
         "@context": "https://schema.org",
         "@graph": [
-          { "@type": "Organization", name: "OrderLion", url: base + "/", logo: `${base}/icon-512.png` },
+          { "@type": "Organization", name: "OrderHippo", url: base + "/", logo: `${base}/icon-512.png` },
           {
             "@type": "SoftwareApplication",
-            name: "OrderLion",
+            name: "OrderHippo",
             url: base + "/",
             applicationCategory: "BusinessApplication",
             operatingSystem: "Web",
@@ -109,9 +109,9 @@ export function headFor(html: string, kind: PageKind, baseUrl: string): string {
       tags += `\n    <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
     }
   } else if (kind.kind === "app") {
-    tags = `<title>OrderLion</title>\n    <meta name="robots" content="noindex" />`;
+    tags = `<title>OrderHippo</title>\n    <meta name="robots" content="noindex" />`;
   } else {
-    tags = `<title>Page not found · OrderLion</title>\n    <meta name="robots" content="noindex" />`;
+    tags = `<title>Page not found · OrderHippo</title>\n    <meta name="robots" content="noindex" />`;
   }
   return html.replace(/<title>[^<]*<\/title>/, tags);
 }

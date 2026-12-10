@@ -221,7 +221,7 @@ function Shell({ me }: { me: Me }) {
           <span className="logo" aria-hidden="true">
             <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
           </span>
-          <span className="brand-name">OrderLion</span>
+          <span className="brand-name">OrderHippo</span>
         </button>
         <nav className="topnav" aria-label={t("Sections")}>
           {nav.map((x) => (

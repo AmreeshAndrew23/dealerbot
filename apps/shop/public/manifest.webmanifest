@@ -1,6 +1,6 @@
 {
-  "name": "OrderLion: order from your dealers",
-  "short_name": "OrderLion",
+  "name": "OrderHippo: order from your dealers",
+  "short_name": "OrderHippo",
   "description": "Chat with your distributor, place orders and see their status",
   "start_url": "./",
   "scope": "./",

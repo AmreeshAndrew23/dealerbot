@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { headFor, pageKind, robotsTxt, sitemapXml, SITE_PAGES } from "../src/site-seo";
 import { parseRange } from "../src/static-sites";
 
-const HTML = `<html><head>\n    <title>OrderLion</title>\n  </head><body></body></html>`;
+const HTML = `<html><head>\n    <title>OrderHippo</title>\n  </head><body></body></html>`;
 const BASE = "https://example.test/";
 
 describe("website head tags", () => {

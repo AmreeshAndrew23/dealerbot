@@ -338,7 +338,7 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 .dealer-cards > li:has(> .dealer-add) { align-self: start; }
 .dealer-add { height: auto; }
 
-/* App mark (27 Nov 2026): the OrderLion icon replaces the shop symbol wherever the logo shows. */
+/* App mark (27 Nov 2026): the OrderHippo icon replaces the shop symbol wherever the logo shows. */
 .mark-img { width: 100%; height: 100%; display: block; border-radius: inherit; }
 :is(.logo, .brand-mark, .site-mark, .admin-mark):has(> .mark-img) { background: none !important; box-shadow: none !important; padding: 0; overflow: hidden; }
 .admin-mark { width: 28px; height: 28px; border-radius: 8px; flex: none; }

@@ -19,7 +19,7 @@ export const shotSet = (name: Shot, l: Lang) => {
   const full = shot(name, l), wide = name.startsWith("desk");
   return `${full.replace(/\.webp$/, "-s.webp")} ${wide ? 820 : 420}w, ${full} ${wide ? 1600 : 780}w`;
 };
-const FILM: Partial<Record<Lang, string>> = { en: "/media/orderlion-film-en.mp4", ta: "/media/orderlion-film-ta.mp4" };
+const FILM: Partial<Record<Lang, string>> = { en: "/media/orderhippo-film-en.mp4", ta: "/media/orderhippo-film-ta.mp4" };
 
 /**
  * A real screenshot that a mouse can read up close: hovering shows a round magnifier with the
@@ -227,11 +227,11 @@ function FilmDialog({ onClose }: { onClose: () => void }) {
     return () => d?.close();
   }, []);
   return (
-    <dialog ref={ref} className="sx-film-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-label={t("OrderLion film")}>
+    <dialog ref={ref} className="sx-film-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-label={t("OrderHippo film")}>
       <button type="button" className="sx-film-x" onClick={onClose} aria-label={t("Close")}>
         <Icon name="close" size={22} />
       </button>
-      <video src={FILM[lang] ?? FILM.en} poster={`/media/orderlion-film-${lang === "ta" ? "ta" : "en"}.jpg`} controls autoPlay playsInline preload="auto" />
+      <video src={FILM[lang] ?? FILM.en} poster={`/media/orderhippo-film-${lang === "ta" ? "ta" : "en"}.jpg`} controls autoPlay playsInline preload="auto" />
     </dialog>
   );
 }
@@ -247,7 +247,7 @@ export function FilmSection() {
         <video src={FILM[lang] ?? FILM.en} controls autoPlay playsInline />
       ) : (
         <button type="button" className="sx-film-poster" onClick={() => setPlay(true)} aria-label={t("Play the film")}>
-          <img src={`/media/orderlion-film-${l}.jpg`} alt="" loading="lazy" decoding="async" width={1280} height={720} />
+          <img src={`/media/orderhippo-film-${l}.jpg`} alt="" loading="lazy" decoding="async" width={1280} height={720} />
           <span className="sx-film-btn" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="38" height="38"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
           </span>
@@ -261,7 +261,7 @@ export function FilmSection() {
 const WAYS: Array<{ icon: string; title: string; text: string; screen: Shot; alt: string }> = [
   { icon: "orders", title: tk("Tap"), text: tk("Pick from your price list, at the shop's own rates. Plus and minus, done."), screen: "prices", alt: tk("The shop picks items from the dealer's price list") },
   { icon: "mic", title: tk("Speak"), text: tk("Say the order in their own language. They check the words, fix any slip, and send."), screen: "heard", alt: tk("The shop checks the words the app heard, then sends") },
-  { icon: "chat", title: tk("Type"), text: tk("Type it like a message, short forms and all. OrderLion turns it into clean lines."), screen: "typed-summary", alt: tk("A typed order turned into a summary the shop confirms") },
+  { icon: "chat", title: tk("Type"), text: tk("Type it like a message, short forms and all. OrderHippo turns it into clean lines."), screen: "typed-summary", alt: tk("A typed order turned into a summary the shop confirms") },
 ];
 
 /** Three ways a shop can order: tap, speak or type. Every one ends in a summary the shop confirms. */
@@ -284,8 +284,8 @@ export function WaysToOrder() {
 }
 
 const STORY: Array<{ title: string; text: string; screen: Shot; on: "phone" | "laptop" }> = [
-  { title: tk("The shop orders"), text: tk("In the OrderLion app: by chat, by voice or from your price list. No setup for the shop beyond a code."), screen: "prices", on: "phone" },
-  { title: tk("OrderLion checks it"), text: tk("Matches every product and pack to your catalogue, shows the shop a summary, and waits for their YES."), screen: "summary", on: "phone" },
+  { title: tk("The shop orders"), text: tk("In the OrderHippo app: by chat, by voice or from your price list. No setup for the shop beyond a code."), screen: "prices", on: "phone" },
+  { title: tk("OrderHippo checks it"), text: tk("Matches every product and pack to your catalogue, shows the shop a summary, and waits for their YES."), screen: "summary", on: "phone" },
   { title: tk("It lands in your queue"), text: tk("Live, oldest first, with a timer on every order so nothing waits too long."), screen: "desk", on: "laptop" },
   { title: tk("Your staff accept it"), text: tk("Everyone sees who is on which order. The shop sees the result straight away."), screen: "accepted", on: "phone" },
 ];

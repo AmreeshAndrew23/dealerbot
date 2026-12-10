@@ -1,6 +1,6 @@
 {
-  "name": "OrderLion",
-  "short_name": "OrderLion",
+  "name": "OrderHippo",
+  "short_name": "OrderHippo",
   "description": "WhatsApp orders, conversations and approvals for distributor staff",
   "start_url": "/conversations",
   "scope": "/",

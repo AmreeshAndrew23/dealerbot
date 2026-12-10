@@ -129,7 +129,7 @@ export function buildServer(deps: ServerDeps, opts: { logger?: boolean } = {}): 
     const admins = (await getPool().query<{ email: string }>(`SELECT email FROM platform_admins WHERE active`)).rows;
     const what = a.kind === "credit_out" ? "OpenAI is out of credit" : a.kind === "limit_reached" ? "An AI daily limit was reached" : "An AI daily limit is nearly used";
     const text = `${what}: ${a.detail} (${a.scope === "all" ? "whole service" : "one dealer"}). See App admin → AI use. Chats over a limit go to the dealer's staff.`;
-    for (const x of admins) await mail({ to: x.email, subject: `OrderLion: ${what}`, text, html: `<p>${text}</p>` }).catch((err) => app.log.error({ err }, "AI alert email failed"));
+    for (const x of admins) await mail({ to: x.email, subject: `OrderHippo: ${what}`, text, html: `<p>${text}</p>` }).catch((err) => app.log.error({ err }, "AI alert email failed"));
   });
   app.register(retailerAppRoutes, {
     secureCookie: deps.secureCookie ?? true,

@@ -76,12 +76,12 @@ function TopBar() {
   const online = here.filter((p) => p.state === "online").length;
   return (
     <header className="topbar">
-      <Link to="/" className="brand" aria-label={t("OrderLion home")}>
+      <Link to="/" className="brand" aria-label={t("OrderHippo home")}>
         <span className="brand-mark">
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <span style={{ minWidth: 0 }}>
-          <span className="brand-name">OrderLion</span>
+          <span className="brand-name">OrderHippo</span>
           <span className="tenant-name">{me.tenant?.name}</span>
         </span>
       </Link>
@@ -222,7 +222,7 @@ export function App() {
   const path = useLocation().pathname;
   const first = path.split("/")[1] ?? "";
   useEffect(() => {
-    if (DASHBOARD_SEGMENTS.includes(first) || ["login", "accept-invite", "forgot-password", "reset-password"].includes(first)) document.title = "OrderLion";
+    if (DASHBOARD_SEGMENTS.includes(first) || ["login", "accept-invite", "forgot-password", "reset-password"].includes(first)) document.title = "OrderHippo";
   }, [first]);
   return (
     <Routes>

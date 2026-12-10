@@ -1,8 +1,8 @@
-// Home page story (6 Dec 2026): one canvas of a few thousand particles that acts out what OrderLion
+// Home page story (6 Dec 2026): one canvas of a few thousand particles that acts out what OrderHippo
 // does as the visitor scrolls. Orders drift in from everywhere, split into the three ways shops order,
 // draw the shop's phone (real app screens appear inside it), check every line, draw the dealer's
 // laptop (the real live queue appears inside it), show the order accepted on both, spell "order"
-// in five scripts, and settle into the OrderLion mark. The mouse pushes particles away.
+// in five scripts, and settle into the OrderHippo mark. The mouse pushes particles away.
 // Words stay short: the motion tells the story.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -204,7 +204,7 @@ export function ParticleStory() {
         const pts = sample(sw, sh * 0.9, step, (c, w, h) => { let s = 260; c.textAlign = "center"; c.textBaseline = "middle"; do { c.font = font.replace("{s}", String(s)); s -= 6; } while (c.measureText(word).width > w * 0.92 && s > 20); c.fillText(word, w / 2, h / 2); });
         return { pos: at(pts, 0, cy - H * 0.03), col: (i) => (i % 7 === 0 ? C.yellow! : C.white!) };
       });
-      // 11 the OrderLion mark (only its bright symbol and frame)
+      // 11 the OrderHippo mark (only its bright symbol and frame)
       const ms = Math.min(W, H) * (small ? 0.5 : 0.34);
       let markPts: Pt[] = [[0, 0]];
       if (logo.complete && logo.naturalWidth) {

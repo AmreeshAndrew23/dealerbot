@@ -26,13 +26,13 @@ export function LoginPage() {
   return (
     <div className="auth">
       <form className="card" onSubmit={submit}>
-        <Link to="/" className="auth-back">← {t("OrderLion website")}</Link>
+        <Link to="/" className="auth-back">← {t("OrderHippo website")}</Link>
         <LanguageSelect className="lang-select login-lang" id="login-language" />
         <span className="brand-mark" style={{ width: 36, height: 36, borderRadius: 9, display: "grid", placeItems: "center" }}>
           <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
         </span>
         <h1>{t("Sign in")}</h1>
-        <p className="sub">{t("OrderLion for distributor staff")}</p>
+        <p className="sub">{t("OrderHippo for distributor staff")}</p>
         <div className="field">
           <label htmlFor="email">{t("Email")}</label>
           <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

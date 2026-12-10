@@ -1,4 +1,4 @@
-// The public OrderLion website: home, about, contact / join, privacy, terms. Shown at the main
+// The public OrderHippo website: home, about, contact / join, privacy, terms. Shown at the main
 // address to visitors; signed-in staff are sent on to their dashboard. Wording describes only what
 // the product really does today (no invented customers, prices or company details).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -26,11 +26,11 @@ const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
 
 function Logo() {
   return (
-    <Link to="/" className="site-logo" aria-label={t("OrderLion home")}>
+    <Link to="/" className="site-logo" aria-label={t("OrderHippo home")}>
       <span className="site-mark" aria-hidden="true">
         <img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" />
       </span>
-      OrderLion
+      OrderHippo
     </Link>
   );
 }
@@ -38,7 +38,7 @@ function Logo() {
 /** The browser tab title for a website page (search engines get theirs from the server: apps/api/src/site-seo.ts). */
 function useTitle(title?: string) {
   useEffect(() => {
-    document.title = !title ? "OrderLion" : title.includes("OrderLion") ? title : `${title} · OrderLion`;
+    document.title = !title ? "OrderHippo" : title.includes("OrderHippo") ? title : `${title} · OrderHippo`;
   }, [title]);
 }
 
@@ -108,7 +108,7 @@ function SiteLayout({ children }: { children: ReactNode; dark?: boolean }) {
         </div>
         <div className="site-wrap">
           <div className="site-copy">
-            <span>{t("© {x} OrderLion", { x: new Date().getFullYear() })}</span>
+            <span>{t("© {x} OrderHippo", { x: new Date().getFullYear() })}</span>
             <span>{t("Made for distributors and kirana shops in India")}</span>
           </div>
         </div>
@@ -236,7 +236,7 @@ function HomePage() {
       <section className="ps-final">
         <div className="site-wrap" data-reveal="">
           <h2 className="ps-h2">
-            {t("See your own price list")}{" "}<em>{t("in OrderLion.")}</em>
+            {t("See your own price list")}{" "}<em>{t("in OrderHippo.")}</em>
           </h2>
           <p className="ps-lead">{t("Send us your price list. We set up a demo desk with your products, so your team can try it on real orders before you decide.")}</p>
           <div className="ps-row center">
@@ -270,7 +270,7 @@ function Page({ title, lead, wide, children }: { title: string; lead?: string; w
 /** Any address that is not a page: a way back instead of a blank screen. */
 export function NotFoundPage() {
   return (
-    <Page title={t("Page not found")} lead={t("This address is not a page on OrderLion. The link may be old or mistyped.")}>
+    <Page title={t("Page not found")} lead={t("This address is not a page on OrderHippo. The link may be old or mistyped.")}>
       <div className="ps-row">
         <Link to="/" className="ps-btn y">
           {t("Go to the home page")}</Link>
@@ -283,16 +283,16 @@ export function NotFoundPage() {
 
 export function AboutPage() {
   return (
-    <Page title={t("About OrderLion")} lead={t("We build ordering software for the distributors who keep India's kirana shops stocked, and for the shops themselves.")}>
+    <Page title={t("About OrderHippo")} lead={t("We build ordering software for the distributors who keep India's kirana shops stocked, and for the shops themselves.")}>
       <div className="site-prose">
         <p>
           {t("A distributor's day is full of orders that arrive by phone call, WhatsApp message and voice note, in Tamil, Telugu, Hindi, Malayalam, English and everything in between. Someone has to read each one, work out which product and which pack was meant, check the rate, and type it into the billing software. Mistakes cost money and trust.")}</p>
         <p>
-          {t("OrderLion does that first step for you. Shops order the way they already talk. OrderLion matches every line to your own catalogue, asks the shop when something is unclear, and only puts an order in front of your staff once the shop has confirmed it.")}</p>
+          {t("OrderHippo does that first step for you. Shops order the way they already talk. OrderHippo matches every line to your own catalogue, asks the shop when something is unclear, and only puts an order in front of your staff once the shop has confirmed it.")}</p>
         <h2>{t("What we believe")}</h2>
         <ul>
           <li>
-            <strong>{t("Never guess.")}</strong> {" "}{t("When OrderLion is not sure which product a shop means, it asks. A wrong order is worse than a question.")}</li>
+            <strong>{t("Never guess.")}</strong> {" "}{t("When OrderHippo is not sure which product a shop means, it asks. A wrong order is worse than a question.")}</li>
           <li>
             <strong>{t("People stay in charge.")}</strong> {" "}{t("Your staff approve every order. Prices come only from your price list, never from the assistant.")}</li>
           <li>
@@ -302,7 +302,7 @@ export function AboutPage() {
         </ul>
         <h2>{t("Work with us")}</h2>
         <p>
-          {t("We are onboarding our first distributors now. If you run a distribution business,")}{" "}<Link to="/join?as=dealer">{t("tell us about it")}</Link>{t(". If you run a shop, ask your dealer about OrderLion, or")}{" "}<Link to="/join?as=shop">{t("leave your number")}</Link> {" "}{t("and we will let your dealer know.")}</p>
+          {t("We are onboarding our first distributors now. If you run a distribution business,")}{" "}<Link to="/join?as=dealer">{t("tell us about it")}</Link>{t(". If you run a shop, ask your dealer about OrderHippo, or")}{" "}<Link to="/join?as=shop">{t("leave your number")}</Link> {" "}{t("and we will let your dealer know.")}</p>
       </div>
     </Page>
   );
@@ -348,7 +348,7 @@ export function ContactPage() {
             </li>
           </ol>
           <p className="site-signin">
-            {t("Already using OrderLion?")}{" "}<Link to="/login">{t("Dealer sign in")}</Link> · <a href={SHOP_URL}>{t("Shop app")}</a>
+            {t("Already using OrderHippo?")}{" "}<Link to="/login">{t("Dealer sign in")}</Link> · <a href={SHOP_URL}>{t("Shop app")}</a>
           </p>
         </aside>
         <JoinForm />
@@ -359,7 +359,7 @@ export function ContactPage() {
 
 export function JoinPage() {
   return (
-    <Page title={t("Join OrderLion")} lead={t("Tell us a little about you. We reply within one working day.")}>
+    <Page title={t("Join OrderHippo")} lead={t("Tell us a little about you. We reply within one working day.")}>
       <JoinForm />
     </Page>
   );
@@ -404,11 +404,11 @@ function JoinForm() {
       <div className="site-kind" role="radiogroup" aria-label={t("I am")}>
         <button type="button" role="radio" aria-checked={kind === "dealer"} onClick={() => setKind("dealer")}>
           <strong>{t("I am a dealer / distributor")}</strong>
-          <span>{t("I supply shops and want OrderLion for my business")}</span>
+          <span>{t("I supply shops and want OrderHippo for my business")}</span>
         </button>
         <button type="button" role="radio" aria-checked={kind === "shop"} onClick={() => setKind("shop")}>
           <strong>{t("I run a shop")}</strong>
-          <span>{t("I want to order from my dealers on OrderLion")}</span>
+          <span>{t("I want to order from my dealers on OrderHippo")}</span>
         </button>
       </div>
       <div className="site-fields">
@@ -476,7 +476,7 @@ function JoinForm() {
       )}
       <div className="site-form-foot">
         <p>
-          {t("We use these details only to contact you about OrderLion. See our")}{" "}<Link to="/privacy">{t("privacy notice")}</Link>.
+          {t("We use these details only to contact you about OrderHippo. See our")}{" "}<Link to="/privacy">{t("privacy notice")}</Link>.
         </p>
         <button className="site-btn big" disabled={state === "sending"}>
           {state === "sending" ? t("Sending…") : t("Send")}
@@ -495,10 +495,10 @@ export function PrivacyPage() {
     <Page title={t("Privacy notice")} lead={t("Last updated {UPDATED}.", { UPDATED: UPDATED })}>
       <div className="site-prose">
         <p>
-          {t("This notice explains what personal data OrderLion handles, why, and the choices you have. It follows India's Digital Personal Data Protection Act, 2023.")}</p>
+          {t("This notice explains what personal data OrderHippo handles, why, and the choices you have. It follows India's Digital Personal Data Protection Act, 2023.")}</p>
         <h2>{t("Who is responsible")}</h2>
         <p>
-          {t("Each")}{" "}<strong>{t("dealer")}</strong> {" "}{t("(distributor) using OrderLion decides which shops it serves and keeps its own records of them; for that data the dealer is responsible and OrderLion processes it on the dealer's behalf. OrderLion is responsible for the data of dealers' staff accounts and for details sent through this website.")}</p>
+          {t("Each")}{" "}<strong>{t("dealer")}</strong> {" "}{t("(distributor) using OrderHippo decides which shops it serves and keeps its own records of them; for that data the dealer is responsible and OrderHippo processes it on the dealer's behalf. OrderHippo is responsible for the data of dealers' staff accounts and for details sent through this website.")}</p>
         <h2>{t("What we collect")}</h2>
         <ul>
           <li>
@@ -528,10 +528,10 @@ export function PrivacyPage() {
         <p>{t("Some of these providers process data outside India.")}</p>
         <h2>{t("How long we keep it")}</h2>
         <p>
-          {t("OrderLion keeps a full record of orders, chats, shop and dealer details, and every change made to them, so that any order can be checked later. When something is removed in the app (a shop, a staff member, a product detail, a sign-up), it is hidden from the screens and marked as removed in our records, not erased.")}</p>
+          {t("OrderHippo keeps a full record of orders, chats, shop and dealer details, and every change made to them, so that any order can be checked later. When something is removed in the app (a shop, a staff member, a product detail, a sign-up), it is hidden from the screens and marked as removed in our records, not erased.")}</p>
         <ul>
           <li>{t("Orders: at least 8 years, because they are business and tax records.")}</li>
-          <li>{t("Chat messages, shop and dealer details: for as long as the dealer uses OrderLion.")}</li>
+          <li>{t("Chat messages, shop and dealer details: for as long as the dealer uses OrderHippo.")}</li>
           <li>{t("Website enquiries: for as long as we may need them to talk to you.")}</li>
         </ul>
         <h2>{t("Your rights")}</h2>
@@ -555,7 +555,7 @@ export function TermsPage() {
       <div className="site-prose">
         <h2>{t("The service")}</h2>
         <p>
-          {t("OrderLion helps shops send orders to their dealers and helps dealers check and approve them. OrderLion is not a party to any sale: the contract for goods, prices, schemes, delivery, payment and invoices is between the shop and its dealer.")}</p>
+          {t("OrderHippo helps shops send orders to their dealers and helps dealers check and approve them. OrderHippo is not a party to any sale: the contract for goods, prices, schemes, delivery, payment and invoices is between the shop and its dealer.")}</p>
         <h2>{t("Orders and prices")}</h2>
         <ul>
           <li>{t("An order is placed only when the shop confirms the order summary. Until the dealer accepts it, the shop can change it.")}</li>
@@ -565,14 +565,14 @@ export function TermsPage() {
         <h2>{t("Accounts")}</h2>
         <ul>
           <li>{t("Keep your password and access code private. You are responsible for what is done with your account.")}</li>
-          <li>{t("Dealers decide which shops and staff can use OrderLion with them, and can remove access at any time.")}</li>
+          <li>{t("Dealers decide which shops and staff can use OrderHippo with them, and can remove access at any time.")}</li>
           <li>{t("We may suspend accounts that are misused, for example for spam, fraud or attempts to break the service.")}</li>
         </ul>
         <h2>{t("Fair use")}</h2>
         <p>{t("Do not try to access other people's data, overload the service, or use it to send anything unlawful.")}</p>
         <h2>{t("Availability and liability")}</h2>
         <p>
-          {t("We work to keep OrderLion available and accurate, but we cannot promise it will always be uninterrupted or error-free. Staff should check orders before approving them. To the extent the law allows, OrderLion is not liable for indirect losses or for the goods and payments between shops and dealers.")}</p>
+          {t("We work to keep OrderHippo available and accurate, but we cannot promise it will always be uninterrupted or error-free. Staff should check orders before approving them. To the extent the law allows, OrderHippo is not liable for indirect losses or for the goods and payments between shops and dealers.")}</p>
         <h2>{t("Pricing")}</h2>
         <p>{t("Pricing for dealers is agreed separately. Contact us for details.")}</p>
         <h2>{t("Contact")}</h2>

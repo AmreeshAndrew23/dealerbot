@@ -111,7 +111,7 @@ function SecondStep({ me, onDone }: { me: MeResp; onDone: (d: MeResp) => void })
             <p className="muted">{t("Then type the 6-digit code it shows to finish.")}</p>
           </>
         ) : (
-          <p className="muted">{t("Open your authenticator app and type the 6-digit code for OrderLion admin ({email}).", { email: me.admin.email })}</p>
+          <p className="muted">{t("Open your authenticator app and type the 6-digit code for OrderHippo admin ({email}).", { email: me.admin.email })}</p>
         )}
         <div className="field">
           <label htmlFor="code">{t("6-digit code")}</label>
@@ -211,7 +211,7 @@ function Shell({ admin }: { admin: Admin }) {
       <header className="topbar">
         <button className="brand" onClick={() => go("/")}>
           <span className="admin-mark" aria-hidden="true"><img className="mark-img" src={import.meta.env.BASE_URL + "favicon.svg"} alt="" /></span>
-          <span className="brand-text">{t("OrderLion admin")}</span>
+          <span className="brand-text">{t("OrderHippo admin")}</span>
         </button>
         <nav className="admin-nav">
           <button aria-current={section !== "leads" && section !== "ai" ? "page" : undefined} onClick={() => go("/")}>

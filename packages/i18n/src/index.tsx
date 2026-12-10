@@ -1,4 +1,4 @@
-// Screen language for every OrderLion web app (2 Dec 2026): English, Tamil, Telugu, Hindi, Malayalam.
+// Screen language for every OrderHippo web app (2 Dec 2026): English, Tamil, Telugu, Hindi, Malayalam.
 //
 // How it works:
 // - Every piece of screen text is written in English and wrapped: t("Add shop"), or with values
@@ -79,7 +79,15 @@ export const dateFmt = (opts: Intl.DateTimeFormatOptions) => ({
   },
 });
 
-const KEY = "orderlion.lang";
+const KEY = "orderhippo.lang";
+// The app was called OrderLion until 10 Dec 2026: carry a language picked under the old name over once.
+try {
+  const old = localStorage.getItem("orderlion.lang");
+  if (old && !localStorage.getItem(KEY)) localStorage.setItem(KEY, old);
+  if (old) localStorage.removeItem("orderlion.lang");
+} catch {
+  /* storage blocked: English by default */
+}
 function stored(): Lang {
   try {
     const v = localStorage.getItem(KEY);

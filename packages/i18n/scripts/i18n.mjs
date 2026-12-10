@@ -185,7 +185,7 @@ if (cmd === "check") {
   const head = ["English (do not change)", ...LANGS.map((l) => NAMES[l]), "Where it appears"];
   const lines = [head.map(csvCell).join(",")];
   for (const [k, where] of [...keys.entries()].sort(([a], [b]) => a.localeCompare(b))) lines.push([k, ...LANGS.map((l) => d[l][k] ?? ""), [...where].join("; ")].map(csvCell).join(","));
-  const file = arg ?? path.join(ROOT, "docs/translations/orderlion-screen-text.csv");
+  const file = arg ?? path.join(ROOT, "docs/translations/orderhippo-screen-text.csv");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, "﻿" + lines.join("\r\n") + "\r\n");
   console.log(`${keys.size} rows -> ${file}`);
@@ -215,7 +215,7 @@ if (cmd === "check") {
     LANGS.map(async (l) => {
       const out = await ask(
         I18N_MODEL(),
-        `You set the fixed wording for OrderLion, an ordering app in India used by kirana shop owners, FMCG distributors (dealers) and dealer office staff. ` +
+        `You set the fixed wording for OrderHippo, an ordering app in India used by kirana shop owners, FMCG distributors (dealers) and dealer office staff. ` +
           `For each English term give the word a ${NAMES[l]}-speaking shopkeeper or distributor salesman actually says at the counter or on the phone today ("shop-talk"), in ${NAMES[l]} script. ` +
           `Where people really say the English trade word (order, stock, bill, rate, case, box, dealer, app), write that English word in ${NAMES[l]} script; where an everyday native word is what people say, use it. Not bookish or official-sounding, not slang either. ` +
           `Button verbs are short polite commands as on a phone app. "accept" for an order means the dealer approves it; it must never sound like dispatched or delivered. ${LOAN[l]} ` +
@@ -254,10 +254,10 @@ if (cmd === "check") {
       const d = load(l);
       const next = {};
       const system =
-        `You translate the screen text of OrderLion, an ordering app in India for kirana shop owners, FMCG distributors (dealers) and their office staff, into ${NAMES[l]}. ` +
+        `You translate the screen text of OrderHippo, an ordering app in India for kirana shop owners, FMCG distributors (dealers) and their office staff, into ${NAMES[l]}. ` +
         `Style: shop-talk, what a ${NAMES[l]}-speaking shopkeeper or distributor says every day; natural and warm, never bookish or word-for-word. English trade words people really say stay as loanwords written in ${NAMES[l]} script, never in English letters. ` +
         `ALWAYS use these fixed words for these ideas (inflect them as grammar needs): ${glossaryText(g, l)}. ` +
-        `Only codes and names stay in English letters: OrderLion, MRP, GST, GSTIN, PAN, SKU, PIN, OTP, Excel, Tally, WhatsApp, CSV, product and brand names (Good Day, Britannia). ` +
+        `Only codes and names stay in English letters: OrderHippo, MRP, GST, GSTIN, PAN, SKU, PIN, OTP, Excel, Tally, WhatsApp, CSV, product and brand names (Good Day, Britannia). ` +
         `Buttons and labels stay short (2-3 words). An order being accepted never means dispatched or delivered. Keep {placeholders} exactly, keep leading/trailing spaces and separators such as " · ". ` +
         `Some texts are pieces of a sentence around a name or link: make them read naturally. Each input says who reads it and which screen it is on. ` +
         `Reply JSON {"t": [...]}: one translation per input (the text only), same order, same count.`;
@@ -335,7 +335,7 @@ if (cmd === "check") {
         for (let tries = 0; tries < 3 && out === null; tries++) {
           const r = await ask(
             I18N_MODEL(),
-            `You polish the ${NAMES[l]} chat replies of OrderLion, an ordering assistant that kirana shop owners in India chat with to order from their dealer. ` +
+            `You polish the ${NAMES[l]} chat replies of OrderHippo, an ordering assistant that kirana shop owners in India chat with to order from their dealer. ` +
               `Rewrite ONLY the ${NAMES[l]}-script wording inside the strings into shop-talk: what a ${NAMES[l]}-speaking shopkeeper and a distributor's salesman say every day; warm, short, natural, never bookish or official. English trade words people really say are written in ${NAMES[l]} script. ` +
               `ALWAYS use these words for these ideas (inflect as grammar needs): ${glossaryText(g, l)}. An order being accepted never means dispatched or delivered. ` +
               `Do NOT change anything else: keep every \${...} expression, every word in English letters (YES, STAFF, English, cancel, case, box), every emoji, *bold* marker, \\n, punctuation, quote and the code exactly as they are. ` +

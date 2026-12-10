@@ -67,7 +67,7 @@ const Lead = z.object({
 });
 
 export const publicRoutes: FastifyPluginAsync<{ contactEmail: string; contactPhone: string }> = async (app, { contactEmail, contactPhone }) => {
-  app.get("/v1/public/info", async () => ({ name: "OrderLion", email: contactEmail || null, phone: contactPhone || null }));
+  app.get("/v1/public/info", async () => ({ name: "OrderHippo", email: contactEmail || null, phone: contactPhone || null }));
 
   app.post("/v1/public/leads", { bodyLimit: 8 * 1024 }, async (req, reply) => {
     // A filled hidden field: answer as if it worked, store nothing.
